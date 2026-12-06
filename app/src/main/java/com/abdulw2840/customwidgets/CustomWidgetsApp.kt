@@ -38,7 +38,8 @@ class CustomWidgetsApp : Application() {
                 }
 
                 Intent.ACTION_POWER_CONNECTED,
-                Intent.ACTION_POWER_DISCONNECTED -> {
+                Intent.ACTION_POWER_DISCONNECTED,
+                Intent.ACTION_USER_PRESENT -> {
                     WidgetRenderExecutor.launchRender {
                         BaseVitalsWidgetProvider.updateAllActive(applicationContext)
                     }
@@ -78,6 +79,7 @@ class CustomWidgetsApp : Application() {
             addAction(Intent.ACTION_CONFIGURATION_CHANGED)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         ContextCompat.registerReceiver(
             this,

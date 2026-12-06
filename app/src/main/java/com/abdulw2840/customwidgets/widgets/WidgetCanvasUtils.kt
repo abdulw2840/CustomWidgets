@@ -78,6 +78,10 @@ object WidgetCanvasUtils {
         "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z",
     )
 
+    val PATH_THERMOSTAT: Path = parseEvenOdd(
+        "M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM12,4c0.55,0 1,0.45 1,1v4h-2V5C11,4.45 11.45,4 12,4z",
+    )
+
     private fun parseEvenOdd(data: String): Path {
         return PathParser.createPathFromPathData(data).apply {
             fillType = Path.FillType.EVEN_ODD
@@ -363,5 +367,80 @@ object WidgetCanvasUtils {
         scratch.fillPaint.shader = null
         scratch.fillPaint.color = color
         canvas.drawPath(p, scratch.fillPaint)
+    }
+
+    /**
+     * Draws an organic Material 3 Expressive scalloped shape (smooth flower/cookie contour)
+     * centered at ([cx], [cy]) with [lobes] undulations.
+     */
+    fun drawExpressiveScallop(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        baseRadius: Float,
+        fillColor: Int,
+        lobes: Int = 8,
+        amplitudeRatio: Float = 0.095f,
+        rotationDeg: Float = 0f,
+        scratch: RenderScratch = scratch(),
+    ) {
+        val steps = 64
+        val p = scratch.path
+        p.reset()
+        p.fillType = Path.FillType.WINDING
+        val amp = baseRadius * amplitudeRatio
+        val rotRad = Math.toRadians(rotationDeg.toDouble())
+        for (i in 0 until steps) {
+            val theta = (i.toDouble() / steps.toDouble()) * (2.0 * kotlin.math.PI)
+            val rad = baseRadius + amp * cos(lobes * theta).toFloat()
+            val x = cx + rad * cos(theta + rotRad).toFloat()
+            val y = cy + rad * sin(theta + rotRad).toFloat()
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = fillColor
+        canvas.drawPath(p, scratch.fillPaint)
+    }
+
+    /**
+     * Draws a Material 3 / Android 15 Linear Progress Bar with rounded active pill,
+     * signature clean track gap, rounded inactive track, and end stop dot.
+     */
+    fun drawM3TrackProgressBar(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        height: Float,
+        fraction: Float,
+        activeColor: Int,
+        trackColor: Int,
+        density: Float,
+        scratch: RenderScratch = scratch(),
+    ) {
+        val width = (right - left).coerceAtLeast(12f * density)
+        val clamped = fraction.coerceIn(0f, 1f)
+        val radius = height / 2f
+        val gap = (3.0f * density).coerceAtMost(width * 0.08f)
+        val activeW = (width * clamped).coerceAtLeast(height)
+        val activeRight = (left + activeW).coerceAtMost(right)
+
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = activeColor
+        val actRect = scratch.rectB.apply { set(left, top, activeRight, top + height) }
+        canvas.drawRoundRect(actRect, radius, radius, scratch.fillPaint)
+
+        val trackLeft = activeRight + gap
+        if (trackLeft + height * 0.8f < right) {
+            scratch.fillPaint.color = trackColor
+            val trkRect = scratch.rectC.apply { set(trackLeft, top, right, top + height) }
+            canvas.drawRoundRect(trkRect, radius, radius, scratch.fillPaint)
+
+            // Signature Material 3 active stop indicator dot at track end
+            scratch.fillPaint.color = activeColor
+            canvas.drawCircle(right - radius, top + radius, (height * 0.28f).coerceAtLeast(1.1f * density), scratch.fillPaint)
+        }
     }
 }

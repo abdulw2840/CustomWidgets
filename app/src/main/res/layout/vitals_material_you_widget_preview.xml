@@ -36,7 +36,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
-                android:text="System Vitals"
+                android:text="System Info"
                 android:textColor="@color/widget_you_on_surface"
                 android:textSize="13sp"
                 android:textStyle="bold" />

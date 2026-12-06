@@ -105,14 +105,14 @@
     <string name="clock_config_show_date">Show date</string>
     <string name="clock_config_dark_text">Use dark text (for bright wallpapers)</string>
 
-    <!-- System Vitals Telemetry Widgets -->
-    <string name="vitals_widget_label">System Vitals</string>
-    <string name="vitals_widget_description">Live battery, thermal, CPU clock, RAM, and storage telemetry</string>
-    <string name="vitals_monochrome_widget_label">System Vitals (Monochrome)</string>
-    <string name="vitals_monochrome_widget_description">Monochrome dot-matrix hardware telemetry pill &amp; dashboard</string>
-    <string name="vitals_material_you_widget_label">System Vitals (Material You)</string>
-    <string name="vitals_material_you_widget_description">Material You live hardware telemetry pill &amp; dashboard</string>
-    <string name="vitals_config_title">System Vitals Settings</string>
+    <!-- System Info Telemetry Widgets -->
+    <string name="vitals_widget_label">System Info</string>
+    <string name="vitals_widget_description">Live battery, thermal, CPU clock, RAM, and storage info</string>
+    <string name="vitals_monochrome_widget_label">System Info (Monochrome)</string>
+    <string name="vitals_monochrome_widget_description">Monochrome battery, CPU, RAM, and storage info widget</string>
+    <string name="vitals_material_you_widget_label">System Info (Material You)</string>
+    <string name="vitals_material_you_widget_description">Material You dynamic Expressive System Info dashboard</string>
+    <string name="vitals_config_title">System Info Settings</string>
     <string name="vitals_config_show_power">Show charge wattage / current (mA)</string>
     <string name="vitals_status_root">Telemetry: Root SoC thermal &amp; CPU clock enabled</string>
     <string name="vitals_status_standard">Telemetry: Standard Battery, Thermal, RAM &amp; Storage (tap Verify Root for CPU clock)</string>

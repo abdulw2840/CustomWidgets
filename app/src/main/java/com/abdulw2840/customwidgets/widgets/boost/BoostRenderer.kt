@@ -518,9 +518,9 @@ object BoostRenderer {
         scratch.strokePaint.color = surface.outline
         canvas.drawCircle(cx, cy, r, scratch.strokePaint)
 
-        // Outer 300-deg orbital ring with 60-deg bottom notch for the lightning glyph
-        val ringInset = (r * 0.14f).coerceIn(4f * d, 9f * d)
-        val ringStroke = (r * 0.105f).coerceIn(2.8f * d, 5.5f * d)
+        // Closed full 360-deg orbital ring so spinning sweep glides smoothly with zero overlaps
+        val ringInset = (r * 0.13f).coerceIn(4f * d, 9f * d)
+        val ringStroke = (r * 0.10f).coerceIn(2.8f * d, 5.5f * d)
         val ringR = r - ringInset
         val arcRect = scratch.rectB.apply { set(cx - ringR, cy - ringR, cx + ringR, cy + ringR) }
 
@@ -529,18 +529,17 @@ object BoostRenderer {
         trackPaint.strokeWidth = ringStroke
         trackPaint.strokeCap = Paint.Cap.ROUND
         trackPaint.color = surface.surfaceVariant
-        canvas.drawArc(arcRect, 120f, 300f, false, trackPaint)
+        canvas.drawArc(arcRect, -90f, 360f, false, trackPaint)
 
         if (isCleaning) {
-            // Soft ambient tail glow + breathing comet arc for fluid spinning visual
-            val cometSpan = 100f + 70f * abs(sin(sweepPhaseRad)).coerceIn(0f, 1f)
+            val cometSpan = 105f + 75f * abs(sin(sweepPhaseRad)).coerceIn(0f, 1f)
             trackPaint.color = ColorUtils.setAlphaComponent(accentColor, 64)
             canvas.drawArc(arcRect, sweepAngle - 28f, cometSpan + 42f, false, trackPaint)
             trackPaint.color = accentColor
             canvas.drawArc(arcRect, sweepAngle, cometSpan, false, trackPaint)
         } else {
             trackPaint.color = accentColor
-            canvas.drawArc(arcRect, 120f, 300f * (pct / 100f), false, trackPaint)
+            canvas.drawArc(arcRect, -90f, 360f * (pct / 100f), false, trackPaint)
         }
 
         if (isCleaning || haloProgress < 1f) {
@@ -557,22 +556,22 @@ object BoostRenderer {
             )
         }
 
-        // Top `#` mark positioned cleanly near upper inner arc so it never touches center text
+        // Top `#` mark positioned cleanly near upper inner rim when Root active
         val showTopHash = isRootActive && r >= 27f * d
         if (showTopHash) {
             WidgetCanvasUtils.drawHashGlyph(
                 canvas = canvas,
                 cx = cx,
-                cy = cy - ringR * 0.69f,
-                size = (r * 0.10f).coerceIn(3.0f * d, 5.0f * d),
+                cy = cy - ringR * 0.65f,
+                size = (r * 0.095f).coerceIn(3.0f * d, 4.8f * d),
                 color = accentColor,
-                strokeW = (r * 0.030f).coerceIn(1.0f * d, 1.6f * d),
+                strokeW = (r * 0.028f).coerceIn(1.0f * d, 1.6f * d),
                 scratch = scratch,
             )
         }
 
-        // Center text stack inside safe band between top `#` and bottom bolt
-        val innerMaxW = (ringR * 1.40f).coerceAtLeast(24f * d)
+        // Center text stack inside safe band above bottom "Boost" label
+        val innerMaxW = (ringR * 1.38f).coerceAtLeast(24f * d)
         val mainText = if (showStatusHeadline) titleText else "$pct%"
         val mainPaint = scratch.textPaint
         mainPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
@@ -580,22 +579,22 @@ object BoostRenderer {
         mainPaint.color = surface.primaryText
 
         val preferredMainSize = if (showStatusHeadline) {
-            (r * 0.27f).coerceIn(9f * d, 15.5f * d)
+            (r * 0.25f).coerceIn(8.5f * d, 14.5f * d)
         } else {
-            (r * 0.46f).coerceIn(12.5f * d, 26f * d)
+            (r * 0.44f).coerceIn(11.5f * d, 24f * d)
         }
         mainPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = mainText,
             paint = mainPaint,
             maxWidth = innerMaxW,
             preferredSize = preferredMainSize,
-            minSize = 7.8f * d,
+            minSize = 7.6f * d,
         )
         val mFm = mainPaint.fontMetrics
         val mH = mFm.descent - mFm.ascent
         val fittedMain = WidgetCanvasUtils.fitTextWithEllipsis(mainText, mainPaint, innerMaxW)
 
-        if (r >= 29f * d) {
+        if (r >= 30f * d) {
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = WidgetCanvasUtils.SANS_REGULAR
                 textAlign = Paint.Align.CENTER
@@ -605,33 +604,54 @@ object BoostRenderer {
                 text = subtitleText,
                 paint = subPaint,
                 maxWidth = innerMaxW,
-                preferredSize = (r * 0.195f).coerceIn(7.8f * d, 11f * d),
-                minSize = 6.8f * d,
+                preferredSize = (r * 0.18f).coerceIn(7.5f * d, 10.5f * d),
+                minSize = 6.6f * d,
             )
             val sFm = subPaint.fontMetrics
             val sH = sFm.descent - sFm.ascent
-            val totalH = mH + sH + 1.5f * d
-            val bandShift = if (showTopHash) r * 0.03f else -r * 0.03f
-            val topY = cy + bandShift - totalH / 2f
+            val totalH = mH + sH + 1f * d
+            val bandCy = cy - ringR * 0.08f
+            val topY = bandCy - totalH / 2f
             canvas.drawText(fittedMain, cx, topY - mFm.ascent, mainPaint)
             canvas.drawText(
                 WidgetCanvasUtils.fitTextWithEllipsis(subtitleText, subPaint, innerMaxW),
                 cx,
-                topY + mH + 1.5f * d - sFm.ascent,
+                topY + mH + 1f * d - sFm.ascent,
                 subPaint,
             )
         } else {
-            canvas.drawText(fittedMain, cx, cy - (mFm.ascent + mFm.descent) / 2f, mainPaint)
+            canvas.drawText(
+                fittedMain,
+                cx,
+                cy - ringR * 0.14f - (mFm.ascent + mFm.descent) / 2f,
+                mainPaint,
+            )
         }
 
-        drawBoltGlyph(
-            canvas = canvas,
-            cx = cx,
-            cy = cy + ringR * 0.94f,
-            r = (r * 0.14f).coerceIn(3.5f * d, 6.5f * d),
-            color = accentColor,
-            scratch = scratch,
-        )
+        // Bottom crisp "Boost" label inside closed ring (replaces bolt)
+        val boostLabel = "Boost"
+        val p = scratch.textPaint
+        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = (r * 0.185f).coerceIn(7.5f * d, 12f * d)
+        val bFm = p.fontMetrics
+        val boostCy = cy + ringR * 0.56f
+        if (r >= 32f * d) {
+            val labelW = p.measureText(boostLabel)
+            val pillW = (labelW + 12f * d).coerceAtMost(ringR * 1.1f)
+            val pillH = ((bFm.descent - bFm.ascent) + 4.5f * d).coerceAtLeast(11f * d)
+            val pill = scratch.rectC.apply {
+                set(cx - pillW / 2f, boostCy - pillH / 2f, cx + pillW / 2f, boostCy + pillH / 2f)
+            }
+            scratch.fillPaint.shader = null
+            scratch.fillPaint.color = surface.palette?.primaryContainer
+                ?: ColorUtils.setAlphaComponent(accentColor, if (surface.isDark) 52 else 36)
+            canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, scratch.fillPaint)
+            p.color = surface.palette?.onPrimaryContainer ?: accentColor
+        } else {
+            p.color = accentColor
+        }
+        canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, p)
 
         canvas.restore()
     }

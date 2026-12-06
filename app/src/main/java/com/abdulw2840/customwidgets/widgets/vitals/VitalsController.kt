@@ -97,10 +97,12 @@ object VitalsController {
             .roundToInt()
             .coerceIn(1, 99)
 
+        val publicCpuMhz = readPublicMaxCpuMhz()
+        val publicSocTemp = readPublicThermalTempC()
         val cachedCpuMhz = WidgetPrefs.getCachedCpuMaxMhz(context)
         val cachedSocTemp = WidgetPrefs.getCachedSocTempC(context)
-        val localCpuMhz = if (cachedCpuMhz > 0) cachedCpuMhz else readPublicMaxCpuMhz()
-        val socTemp = if (!cachedSocTemp.isNaN()) cachedSocTemp else readPublicThermalTempC()
+        val localCpuMhz = if (publicCpuMhz > 0) publicCpuMhz else cachedCpuMhz
+        val socTemp = publicSocTemp ?: cachedSocTemp.takeIf { !it.isNaN() }
 
         val thermalLabel = resolveThermalLabel(context, socTemp ?: batteryTempC)
         val hasRoot = WidgetPrefs.wasRootKnownGranted(context) ||
