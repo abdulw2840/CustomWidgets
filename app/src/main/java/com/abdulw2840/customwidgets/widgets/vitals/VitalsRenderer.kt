@@ -318,18 +318,6 @@ object VitalsRenderer {
             )
         }
 
-        if (snap.hasRootTelemetry) {
-            WidgetCanvasUtils.drawHashGlyph(
-                canvas = canvas,
-                cx = pillRect.right - 9f * d,
-                cy = pillRect.top + 8f * d,
-                size = 2.6f * d,
-                color = ColorUtils.setAlphaComponent(primary.accent, 200),
-                strokeW = 0.9f * d,
-                scratch = scratch,
-            )
-        }
-
         canvas.restore()
     }
 
@@ -406,22 +394,7 @@ object VitalsRenderer {
             )
         }
 
-        var titleRightLimit = cardRect.right - innerPad
-        if (snap.hasRootTelemetry) {
-            val badgeR = (headerH * 0.42f).coerceIn(5.5f * d, 7.5f * d)
-            WidgetCanvasUtils.drawRootHashBadge(
-                canvas = canvas,
-                cx = titleRightLimit - badgeR,
-                cy = headerCy,
-                badgeR = badgeR,
-                accentColor = metrics[0].accent,
-                isDark = surface.isDark,
-                palette = surface.palette,
-                density = d,
-                scratch = scratch,
-            )
-            titleRightLimit -= badgeR * 2f + 4f * d
-        }
+        val titleRightLimit = cardRect.right - innerPad
 
         val p = scratch.textPaint
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD

@@ -197,55 +197,6 @@ object WidgetCanvasUtils {
         p.pathEffect = oldEffect
     }
 
-    fun drawRootHashBadge(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        badgeR: Float,
-        accentColor: Int,
-        isDark: Boolean,
-        palette: WidgetMaterialYouPalette?,
-        density: Float,
-        scratch: RenderScratch = scratch(),
-    ) {
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = palette?.primaryContainer
-            ?: ColorUtils.setAlphaComponent(accentColor, if (isDark) 46 else 32)
-        canvas.drawCircle(cx, cy, badgeR, scratch.fillPaint)
-
-        scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeWidth = 0.85f * density
-        scratch.strokePaint.color = ColorUtils.setAlphaComponent(accentColor, 118)
-        canvas.drawCircle(cx, cy, badgeR, scratch.strokePaint)
-
-        val glyphColor = palette?.onPrimaryContainer ?: accentColor
-        drawHashGlyph(canvas, cx, cy, badgeR * 0.50f, glyphColor, 1.2f * density, scratch)
-    }
-
-    fun drawHashGlyph(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        size: Float,
-        color: Int,
-        strokeW: Float,
-        scratch: RenderScratch = scratch(),
-    ) {
-        val paint = scratch.strokePaint
-        paint.pathEffect = null
-        paint.strokeWidth = strokeW
-        paint.color = color
-        val dx = size * 0.42f
-        val skew = size * 0.16f
-        val hSpan = size * 0.92f
-        val vSpan = size * 0.90f
-        canvas.drawLine(cx - dx + skew, cy - vSpan, cx - dx - skew, cy + vSpan, paint)
-        canvas.drawLine(cx + dx + skew, cy - vSpan, cx + dx - skew, cy + vSpan, paint)
-        val dy = size * 0.36f
-        canvas.drawLine(cx - hSpan, cy - dy, cx + hSpan, cy - dy, paint)
-        canvas.drawLine(cx - hSpan, cy + dy, cx + hSpan, cy + dy, paint)
-    }
-
     fun computeFitTextSize(
         text: String,
         paint: Paint,

@@ -10,8 +10,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import com.abdulw2840.customwidgets.R
-import com.abdulw2840.customwidgets.prefs.WidgetPrefs
-import com.abdulw2840.customwidgets.root.RootRingerManager
 import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
@@ -65,9 +63,6 @@ object QuickTogglesRenderer {
         val canvas = Canvas(bitmap)
         val scratch = WidgetCanvasUtils.scratch()
         val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
-        val isRootActive = WidgetPrefs.wasRootKnownGranted(context) ||
-            RootRingerManager.get(context).getCachedRootState() == true
-
         val touchRect: RectF = if (isSquare) {
             renderSquareCard(
                 context = context,
@@ -76,7 +71,6 @@ object QuickTogglesRenderer {
                 h = bmpH.toFloat(),
                 d = d,
                 state = state,
-                isRootActive = isRootActive,
                 themeStyle = themeStyle,
                 surface = surface,
                 animSlot = animSlot,
@@ -236,7 +230,6 @@ object QuickTogglesRenderer {
         h: Float,
         d: Float,
         state: QuickTogglesController.ToggleState,
-        isRootActive: Boolean,
         themeStyle: WidgetThemeStyle,
         surface: WidgetCanvasUtils.SurfaceColors,
         animSlot: Int,
@@ -263,26 +256,12 @@ object QuickTogglesRenderer {
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.toggles_widget_label),
                 p,
-                (cw - innerPad * 2f - 22f * d).coerceAtLeast(40f * d),
+                (cw - innerPad * 2f).coerceAtLeast(40f * d),
             ),
             cardRect.left + innerPad,
             cardRect.top + innerPad - hFm.ascent,
             p,
         )
-
-        if (isRootActive) {
-            WidgetCanvasUtils.drawRootHashBadge(
-                canvas,
-                cardRect.right - innerPad - 7f * d,
-                cardRect.top + innerPad + (hFm.descent - hFm.ascent) / 2f,
-                7f * d,
-                slotAccent(0, themeStyle, surface),
-                surface.isDark,
-                surface.palette,
-                d,
-                scratch,
-            )
-        }
 
         val rowsTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 7f * d
         val rowsBottom = cardRect.bottom - innerPad

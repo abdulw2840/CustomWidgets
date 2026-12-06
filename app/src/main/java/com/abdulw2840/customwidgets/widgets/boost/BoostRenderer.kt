@@ -11,20 +11,19 @@ import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
-import com.abdulw2840.customwidgets.root.RootRingerManager
 import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetMaterialYouPalette
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
-import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * Adaptive Nothing OS / Monochrome / Material You Canvas renderer for the Boost & Clean widget.
- * Supports per-widget Auto (2x1 Pill / 2x2+ Card) and Circle shapes, minimal `#` root indicator,
+ * Supports per-widget Auto (2x1 Pill / 2x2+ Card) and Circle shapes,
  * auto-fitting freed text, breathing comet sweep when cleaning, and aligned outer grid borders.
  */
 object BoostRenderer {
@@ -73,8 +72,6 @@ object BoostRenderer {
         val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
         val isDark = surface.isDark
         val palette = surface.palette
-        val isRootActive = WidgetPrefs.wasRootKnownGranted(context) ||
-            RootRingerManager.get(context).getCachedRootState() == true
 
         val nowMs = System.currentTimeMillis()
         val lastSaved = WidgetPrefs.getBoostLastStatus(context)
@@ -105,7 +102,6 @@ object BoostRenderer {
                 pct = pct,
                 isCircle = isCircle,
                 isSquare = isSquare,
-                isRootActive = isRootActive,
                 showStatusHeadline = isCleaning || celebrationActive || headlineOverride != null,
                 mem = mem,
                 titleText = titleText,
@@ -126,7 +122,6 @@ object BoostRenderer {
                 h = h,
                 d = d,
                 pct = pct,
-                isRootActive = isRootActive,
                 showStatusHeadline = isCleaning || celebrationActive || headlineOverride != null,
                 titleText = titleText,
                 subtitleText = subtitleText,
@@ -147,7 +142,6 @@ object BoostRenderer {
                 h = h,
                 d = d,
                 pct = pct,
-                isRootActive = isRootActive,
                 mem = mem,
                 titleText = titleText,
                 isCleaning = isCleaning,
@@ -167,7 +161,6 @@ object BoostRenderer {
                 h = h,
                 d = d,
                 pct = pct,
-                isRootActive = isRootActive,
                 titleText = titleText,
                 subtitleText = subtitleText,
                 isCleaning = isCleaning,
@@ -199,7 +192,6 @@ object BoostRenderer {
         pct: Int,
         isCircle: Boolean,
         isSquare: Boolean,
-        isRootActive: Boolean,
         showStatusHeadline: Boolean,
         mem: BoostController.MemorySnapshot,
         titleText: String,
@@ -224,7 +216,6 @@ object BoostRenderer {
                 h = h,
                 d = d,
                 pct = pct,
-                isRootActive = isRootActive,
                 showStatusHeadline = showStatusHeadline,
                 titleText = titleText,
                 subtitleText = subtitleText,
@@ -233,7 +224,6 @@ object BoostRenderer {
                 sweepPhaseRad = sweepPhaseRad,
                 haloProgress = haloProgress,
                 pressScale = pressScale,
-                isDark = isDark,
                 palette = palette,
                 activeColor = activeColor,
                 onActiveColor = onActiveColor,
@@ -247,7 +237,6 @@ object BoostRenderer {
                 h = h,
                 d = d,
                 pct = pct,
-                isRootActive = isRootActive,
                 mem = mem,
                 titleText = titleText,
                 isCleaning = isCleaning,
@@ -267,7 +256,6 @@ object BoostRenderer {
                 h = h,
                 d = d,
                 pct = pct,
-                isRootActive = isRootActive,
                 titleText = titleText,
                 subtitleText = subtitleText,
                 isCleaning = isCleaning,
@@ -290,7 +278,6 @@ object BoostRenderer {
         h: Float,
         d: Float,
         pct: Int,
-        isRootActive: Boolean,
         titleText: String,
         subtitleText: String,
         isCleaning: Boolean,
@@ -371,26 +358,6 @@ object BoostRenderer {
         pctPaint.textSize = (orbRadius * 0.56f).coerceIn(8.2f * d, 12.2f * d)
         val pFm = pctPaint.fontMetrics
         canvas.drawText("$pct%", gaugeCx, cy - (pFm.ascent + pFm.descent) / 2f, pctPaint)
-
-        // Root `#` badge sits cleanly on shoulder of left gauge with container cutout ring
-        if (isRootActive) {
-            val badgeCx = gaugeCx + orbRadius * 0.72f
-            val badgeCy = cy - orbRadius * 0.72f
-            val badgeR = 5.1f * d
-            scratch.fillPaint.color = palette.surfaceContainer
-            canvas.drawCircle(badgeCx, badgeCy, badgeR + 1.3f * d, scratch.fillPaint)
-            scratch.fillPaint.color = palette.tertiaryContainer
-            canvas.drawCircle(badgeCx, badgeCy, badgeR, scratch.fillPaint)
-            WidgetCanvasUtils.drawHashGlyph(
-                canvas = canvas,
-                cx = badgeCx,
-                cy = badgeCy,
-                size = badgeR * 0.48f,
-                color = palette.onTertiaryContainer,
-                strokeW = 0.95f * d,
-                scratch = scratch,
-            )
-        }
 
         // Right: Rotating M3 Expressive 8-lobe Scallop action emblem
         val boostOrbCx = pRight - slotPad - orbRadius
@@ -484,7 +451,6 @@ object BoostRenderer {
         h: Float,
         d: Float,
         pct: Int,
-        isRootActive: Boolean,
         mem: BoostController.MemorySnapshot,
         titleText: String,
         isCleaning: Boolean,
@@ -524,7 +490,7 @@ object BoostRenderer {
 
         val innerPad = (min(cw, ch) * 0.088f).coerceIn(8.5f * d, 13f * d)
 
-        // Header row: clean M3 label on left + optional tertiaryContainer `#` pill on right
+        // Header row: clean M3 label
         val headerPaint = scratch.textPaint
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         headerPaint.textSize = (ch * 0.085f).coerceIn(10f * d, 12.5f * d)
@@ -532,7 +498,7 @@ object BoostRenderer {
         headerPaint.textAlign = Paint.Align.LEFT
         val hFm = headerPaint.fontMetrics
         val headerH = hFm.descent - hFm.ascent
-        val headerMaxW = (cw - innerPad * 2f - if (isRootActive) 26f * d else 0f).coerceAtLeast(36f * d)
+        val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(36f * d)
         canvas.drawText(
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.boost_card_header),
@@ -543,28 +509,6 @@ object BoostRenderer {
             cardTop + innerPad - hFm.ascent,
             headerPaint,
         )
-
-        if (isRootActive) {
-            val pillH = (headerH + 3.2f * d).coerceIn(13f * d, 17f * d)
-            val pillW = pillH * 1.48f
-            val chipRight = cardRight - innerPad
-            val chipCy = cardTop + innerPad + headerH / 2f
-            val chipRect = scratch.rectB.apply {
-                set(chipRight - pillW, chipCy - pillH / 2f, chipRight, chipCy + pillH / 2f)
-            }
-            scratch.fillPaint.shader = null
-            scratch.fillPaint.color = palette.tertiaryContainer
-            canvas.drawRoundRect(chipRect, pillH / 2f, pillH / 2f, scratch.fillPaint)
-            WidgetCanvasUtils.drawHashGlyph(
-                canvas = canvas,
-                cx = chipRect.centerX(),
-                cy = chipCy,
-                size = pillH * 0.27f,
-                color = palette.onTertiaryContainer,
-                strokeW = 1.1f * d,
-                scratch = scratch,
-            )
-        }
 
         // Bottom CTA coordinates stored in locals so drawM3TrackProgressBar can safely reuse scratch rects
         val btnH = (ch * 0.225f).coerceIn(27f * d, 38f * d)
@@ -720,7 +664,6 @@ object BoostRenderer {
         h: Float,
         d: Float,
         pct: Int,
-        isRootActive: Boolean,
         showStatusHeadline: Boolean,
         titleText: String,
         subtitleText: String,
@@ -729,7 +672,6 @@ object BoostRenderer {
         sweepPhaseRad: Float,
         haloProgress: Float,
         pressScale: Float,
-        isDark: Boolean,
         palette: WidgetMaterialYouPalette,
         activeColor: Int,
         onActiveColor: Int,
@@ -744,42 +686,52 @@ object BoostRenderer {
         canvas.save()
         canvas.scale(pressScale, pressScale, cx, cy)
 
-        // Outer M3 surfaceContainer disc
+        // Pure tonal M3 surfaceContainer outer disc (no outline border clutter)
         scratch.fillPaint.shader = null
         scratch.fillPaint.color = palette.surfaceContainer
         canvas.drawCircle(cx, cy, r, scratch.fillPaint)
 
-        scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeWidth = 0.7f * d
-        scratch.strokePaint.color = ColorUtils.setAlphaComponent(palette.outline, if (isDark) 44 else 32)
-        canvas.drawCircle(cx, cy, r, scratch.strokePaint)
-
-        // Full 360-deg M3 rounded orbital ring in safe outer annulus (never collides with scallop)
-        val ringInset = (r * 0.12f).coerceIn(4f * d, 8.5f * d)
-        val ringStroke = (r * 0.095f).coerceIn(2.8f * d, 5.2f * d)
-        val ringR = r - ringInset
+        // Chunky Android 15 Expressive M3 circular progress ring with signature cap gaps
+        val ringStroke = (r * 0.145f).coerceIn(4.0f * d, 8.2f * d)
+        val outerMargin = (r * 0.055f).coerceIn(2.0f * d, 4.0f * d)
+        val ringR = (r - outerMargin - ringStroke * 0.5f).coerceAtLeast(14f * d)
         val arcRect = scratch.rectB.apply { set(cx - ringR, cy - ringR, cx + ringR, cy + ringR) }
-        drawM3OrbitalRing(
-            canvas = canvas,
-            arcRect = arcRect,
-            strokeW = ringStroke,
-            trackColor = ColorUtils.setAlphaComponent(palette.primary, if (isDark) 52 else 40),
-            activeColor = activeColor,
-            pct = pct,
-            isCleaning = isCleaning,
-            sweepAngle = sweepAngle,
-            sweepPhaseRad = sweepPhaseRad,
-            startOffsetDeg = -90f,
-            scratch = scratch,
-        )
+
+        val capHalfDeg = Math.toDegrees((ringStroke * 0.5 / ringR)).toFloat()
+        val gapClearDeg = Math.toDegrees((max(ringStroke * 0.55f, 3.0f * d).toDouble() / ringR)).toFloat()
+        val gapDeg = capHalfDeg * 2f + gapClearDeg
+
+        val ringPaint = scratch.strokePaint
+        ringPaint.pathEffect = null
+        ringPaint.strokeWidth = ringStroke
+        ringPaint.strokeCap = Paint.Cap.ROUND
+
+        val activeStart: Float
+        val activeSpan: Float
+        if (isCleaning) {
+            activeStart = sweepAngle
+            activeSpan = (115f + 70f * abs(sin(sweepPhaseRad))).coerceIn(95f, 210f)
+        } else {
+            activeStart = -90f
+            activeSpan = (360f * (pct / 100f)).coerceIn(8f, 352f)
+        }
+
+        val trackStart = activeStart + activeSpan + gapDeg
+        val trackSpan = 360f - activeSpan - gapDeg * 2f
+        if (trackSpan > 4f) {
+            ringPaint.color = palette.secondaryContainer
+            canvas.drawArc(arcRect, trackStart, trackSpan, false, ringPaint)
+        }
+        ringPaint.color = activeColor
+        canvas.drawArc(arcRect, activeStart, activeSpan, false, ringPaint)
 
         if (isCleaning || haloProgress < 1f) {
-            val haloAlpha = ((1f - haloProgress) * 145).roundToInt().coerceIn(0, 255)
+            val haloAlpha = ((1f - haloProgress) * 140).roundToInt().coerceIn(0, 255)
             drawM3HaloRing(
                 canvas = canvas,
                 cx = cx,
                 cy = cy,
-                radius = r - 0.6f * d + haloProgress * 2.6f * d,
+                radius = r - 0.5f * d + haloProgress * 2.5f * d,
                 color = activeColor,
                 alpha = haloAlpha,
                 strokeW = 1.6f * d,
@@ -787,44 +739,46 @@ object BoostRenderer {
             )
         }
 
-        // Inner concentric 10-lobe Expressive Scallop primaryContainer medallion
-        val medallionR = (ringR - ringStroke * 0.90f).coerceAtLeast(14f * d)
-        WidgetCanvasUtils.drawExpressiveScallop(
-            canvas = canvas,
-            cx = cx,
-            cy = cy,
-            baseRadius = medallionR * 0.905f,
-            fillColor = palette.primaryContainer,
-            lobes = 10,
-            amplitudeRatio = 0.068f,
-            rotationDeg = if (isCleaning) sweepAngle * 0.45f else 0f,
-            scratch = scratch,
-        )
+        // Open spacious concentric primaryContainer tonal core
+        val coreGap = (r * 0.055f).coerceIn(2.2f * d, 4.2f * d)
+        val coreR = (ringR - ringStroke * 0.5f - coreGap).coerceAtLeast(12f * d)
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = palette.primaryContainer
+        canvas.drawCircle(cx, cy, coreR, scratch.fillPaint)
 
-        // Root `#` tonal pill centered cleanly near upper scallop crest
-        if (isRootActive && r >= 27f * d) {
-            val chipH = (r * 0.16f).coerceIn(8.5f * d, 12.5f * d)
-            val chipW = chipH * 1.42f
-            val chipCy = cy - medallionR * 0.67f
-            val chipRect = scratch.rectC.apply {
-                set(cx - chipW / 2f, chipCy - chipH / 2f, cx + chipW / 2f, chipCy + chipH / 2f)
+        // Bottom M3 Filled Stadium "Boost" pill anchored cleanly in lower core
+        val boostLabel = "Boost"
+        val btnPaint = scratch.textPaint
+        btnPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        btnPaint.textAlign = Paint.Align.CENTER
+        btnPaint.textSize = (r * 0.175f).coerceIn(7.4f * d, 11.5f * d)
+        val bFm = btnPaint.fontMetrics
+        val boostCy = cy + coreR * 0.48f
+        val pillTop: Float
+        if (r >= 28f * d) {
+            val labelW = btnPaint.measureText(boostLabel)
+            val pillW = (labelW + 16f * d).coerceAtMost(coreR * 1.26f)
+            val pillH = ((bFm.descent - bFm.ascent) + 5.5f * d).coerceIn(11.5f * d, 19f * d)
+            pillTop = boostCy - pillH / 2f
+            val pill = scratch.rectC.apply {
+                set(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH)
             }
             scratch.fillPaint.shader = null
-            scratch.fillPaint.color = palette.tertiaryContainer
-            canvas.drawRoundRect(chipRect, chipH / 2f, chipH / 2f, scratch.fillPaint)
-            WidgetCanvasUtils.drawHashGlyph(
-                canvas = canvas,
-                cx = cx,
-                cy = chipCy,
-                size = chipH * 0.27f,
-                color = palette.onTertiaryContainer,
-                strokeW = (r * 0.026f).coerceIn(0.95f * d, 1.45f * d),
-                scratch = scratch,
-            )
+            scratch.fillPaint.color = activeColor
+            canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, scratch.fillPaint)
+            btnPaint.color = onActiveColor
+        } else {
+            pillTop = boostCy - (bFm.descent - bFm.ascent) / 2f
+            btnPaint.color = activeColor
         }
+        canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, btnPaint)
 
-        // Center % / freed readout + free RAM subline inside safe medallion core
-        val innerMaxW = (medallionR * 1.28f).coerceAtLeast(22f * d)
+        // Upper/center % + free RAM stack balanced in generous upper core band
+        val bandTop = cy - coreR * 0.68f
+        val bandBottom = pillTop - 3f * d
+        val bandCy = (bandTop + bandBottom) / 2f
+        val innerMaxW = (coreR * 1.48f).coerceAtLeast(20f * d)
+
         val mainText = if (showStatusHeadline) titleText else "$pct%"
         val mainPaint = scratch.textPaint
         mainPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
@@ -832,78 +786,48 @@ object BoostRenderer {
         mainPaint.color = palette.onPrimaryContainer
 
         val preferredMainSize = if (showStatusHeadline) {
-            (r * 0.22f).coerceIn(8f * d, 13.5f * d)
+            (r * 0.23f).coerceIn(8.2f * d, 14f * d)
         } else {
-            (r * 0.37f).coerceIn(10.5f * d, 21f * d)
+            (r * 0.43f).coerceIn(11f * d, 24f * d)
         }
         mainPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = mainText,
             paint = mainPaint,
             maxWidth = innerMaxW,
             preferredSize = preferredMainSize,
-            minSize = 7.4f * d,
+            minSize = 7.6f * d,
         )
         val mFm = mainPaint.fontMetrics
         val mH = mFm.descent - mFm.ascent
         val fittedMain = WidgetCanvasUtils.fitTextWithEllipsis(mainText, mainPaint, innerMaxW)
 
-        if (r >= 34f * d) {
+        if (r >= 30f * d && (bandBottom - bandTop) >= mH + 10f * d) {
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = WidgetCanvasUtils.SANS_REGULAR
                 textAlign = Paint.Align.CENTER
-                color = ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 205)
+                color = ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 210)
             }
             subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
                 text = subtitleText,
                 paint = subPaint,
                 maxWidth = innerMaxW,
-                preferredSize = (r * 0.16f).coerceIn(7.2f * d, 10f * d),
+                preferredSize = (r * 0.165f).coerceIn(7.4f * d, 10.5f * d),
                 minSize = 6.4f * d,
             )
             val sFm = subPaint.fontMetrics
             val sH = sFm.descent - sFm.ascent
-            val totalH = mH + sH + 1f * d
-            val bandCy = cy - medallionR * 0.08f
+            val totalH = mH + sH + 1.5f * d
             val topY = bandCy - totalH / 2f
             canvas.drawText(fittedMain, cx, topY - mFm.ascent, mainPaint)
             canvas.drawText(
                 WidgetCanvasUtils.fitTextWithEllipsis(subtitleText, subPaint, innerMaxW),
                 cx,
-                topY + mH + 1f * d - sFm.ascent,
+                topY + mH + 1.5f * d - sFm.ascent,
                 subPaint,
             )
         } else {
-            canvas.drawText(
-                fittedMain,
-                cx,
-                cy - medallionR * 0.12f - (mFm.ascent + mFm.descent) / 2f,
-                mainPaint,
-            )
+            canvas.drawText(fittedMain, cx, bandCy - (mFm.ascent + mFm.descent) / 2f, mainPaint)
         }
-
-        // Bottom M3 Filled Pill "Boost" button (no lightning icon)
-        val boostLabel = "Boost"
-        val p = scratch.textPaint
-        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        p.textAlign = Paint.Align.CENTER
-        p.textSize = (r * 0.175f).coerceIn(7.2f * d, 11.5f * d)
-        val bFm = p.fontMetrics
-        val boostCy = cy + medallionR * 0.58f
-        if (r >= 30f * d) {
-            val labelW = p.measureText(boostLabel)
-            val pillW = (labelW + 12f * d).coerceAtMost(medallionR * 1.15f)
-            val pillH = ((bFm.descent - bFm.ascent) + 4.5f * d).coerceAtLeast(10.5f * d)
-            val pill = scratch.rectC.apply {
-                set(cx - pillW / 2f, boostCy - pillH / 2f, cx + pillW / 2f, boostCy + pillH / 2f)
-            }
-            scratch.fillPaint.shader = null
-            scratch.fillPaint.color = activeColor
-            canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, scratch.fillPaint)
-            p.color = onActiveColor
-        } else {
-            p.color = activeColor
-        }
-        canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, p)
 
         canvas.restore()
     }
@@ -984,7 +908,6 @@ object BoostRenderer {
         h: Float,
         d: Float,
         pct: Int,
-        isRootActive: Boolean,
         titleText: String,
         subtitleText: String,
         isCleaning: Boolean,
@@ -1090,18 +1013,6 @@ object BoostRenderer {
         canvas.drawText(fittedTitle, textLeft, textTop - tFm.ascent, titlePaint)
         canvas.drawText(fittedSub, textLeft, textTop + tH + gap - sFm.ascent, subPaint)
 
-        if (isRootActive) {
-            WidgetCanvasUtils.drawHashGlyph(
-                canvas = canvas,
-                cx = pillRect.centerX() + (textMaxW * 0.42f).coerceAtMost(24f * d),
-                cy = pillRect.top + 8f * d,
-                size = 3.2f * d,
-                color = ColorUtils.setAlphaComponent(accentColor, 205),
-                strokeW = 1.0f * d,
-                scratch = scratch,
-            )
-        }
-
         canvas.restore()
     }
 
@@ -1112,7 +1023,6 @@ object BoostRenderer {
         h: Float,
         d: Float,
         pct: Int,
-        isRootActive: Boolean,
         mem: BoostController.MemorySnapshot,
         titleText: String,
         isCleaning: Boolean,
@@ -1159,7 +1069,7 @@ object BoostRenderer {
         headerPaint.textAlign = Paint.Align.LEFT
         val hFm = headerPaint.fontMetrics
         val headerTextY = cardRect.top + innerPad - hFm.ascent
-        val headerMaxW = (cw - innerPad * 2f - 22f * d).coerceAtLeast(40f * d)
+        val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(40f * d)
         canvas.drawText(
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.boost_card_header),
@@ -1170,22 +1080,6 @@ object BoostRenderer {
             headerTextY,
             headerPaint,
         )
-
-        if (isRootActive) {
-            val badgeCx = cardRect.right - innerPad - 7f * d
-            val badgeCy = cardRect.top + innerPad + (hFm.descent - hFm.ascent) / 2f
-            WidgetCanvasUtils.drawRootHashBadge(
-                canvas,
-                badgeCx,
-                badgeCy,
-                7.5f * d,
-                accentColor,
-                surface.isDark,
-                surface.palette,
-                d,
-                scratch,
-            )
-        }
 
         val btnH = (ch * 0.23f).coerceIn(28f * d, 38f * d)
         val btnRect = scratch.rectB.apply {
@@ -1290,7 +1184,6 @@ object BoostRenderer {
         h: Float,
         d: Float,
         pct: Int,
-        isRootActive: Boolean,
         showStatusHeadline: Boolean,
         titleText: String,
         subtitleText: String,
@@ -1369,20 +1262,6 @@ object BoostRenderer {
                 accentColor = accentColor,
                 alpha = haloAlpha,
                 density = d,
-                scratch = scratch,
-            )
-        }
-
-        // Top `#` mark positioned cleanly near upper inner rim when Root active
-        val showTopHash = isRootActive && r >= 27f * d
-        if (showTopHash) {
-            WidgetCanvasUtils.drawHashGlyph(
-                canvas = canvas,
-                cx = cx,
-                cy = cy - ringR * 0.65f,
-                size = (r * 0.095f).coerceIn(3.0f * d, 4.8f * d),
-                color = accentColor,
-                strokeW = (r * 0.028f).coerceIn(1.0f * d, 1.6f * d),
                 scratch = scratch,
             )
         }
