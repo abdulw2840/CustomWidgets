@@ -45,6 +45,13 @@ class FocusConfigActivity : AppCompatActivity() {
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_focus_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
 
+        val rgTheme = findViewById<RadioGroup>(R.id.rg_focus_theme)
+        when (WidgetPrefs.getRingerTheme(this)) {
+            WidgetPrefs.THEME_LIGHT -> rgTheme.check(R.id.rb_focus_theme_light)
+            WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_focus_theme_dark)
+            else -> rgTheme.check(R.id.rb_focus_theme_auto)
+        }
+
         findViewById<MaterialButton>(R.id.btn_focus_save).setOnClickListener {
             val shape = if (rgShape.checkedRadioButtonId == R.id.rb_focus_circle) {
                 WidgetPrefs.SHAPE_CIRCLE
@@ -71,6 +78,12 @@ class FocusConfigActivity : AppCompatActivity() {
                 )
             }
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+            val themeMode = when (rgTheme.checkedRadioButtonId) {
+                R.id.rb_focus_theme_light -> WidgetPrefs.THEME_LIGHT
+                R.id.rb_focus_theme_dark -> WidgetPrefs.THEME_DARK
+                else -> WidgetPrefs.THEME_AUTO
+            }
+            WidgetPrefs.setRingerTheme(this, themeMode)
 
             WidgetRenderExecutor.launchRender {
                 BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)

@@ -282,9 +282,9 @@ object BoostController {
 
         if (targets.isEmpty()) {
             val pm = context.packageManager
-            val apps = runCatching {
+            val apps = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
-            }.getOrElse {
+            } else {
                 @Suppress("DEPRECATION")
                 pm.getInstalledApplications(0)
             }

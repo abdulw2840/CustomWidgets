@@ -17,6 +17,7 @@
     <string name="ringer_config_title">Ringer Mode Widget</string>
     <string name="ringer_config_theme">Appearance</string>
     <string name="ringer_theme_auto">Follow system</string>
+    <string name="theme_short_auto">Auto</string>
     <string name="ringer_theme_light">Light</string>
     <string name="ringer_theme_dark">Dark</string>
     <string name="ringer_config_haptics">Haptic feedback on tap</string>

@@ -41,6 +41,13 @@ class VitalsConfigActivity : AppCompatActivity() {
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_vitals_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
 
+        val rgTheme = findViewById<RadioGroup>(R.id.rg_vitals_theme)
+        when (WidgetPrefs.getRingerTheme(this)) {
+            WidgetPrefs.THEME_LIGHT -> rgTheme.check(R.id.rb_vitals_theme_light)
+            WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_vitals_theme_dark)
+            else -> rgTheme.check(R.id.rb_vitals_theme_auto)
+        }
+
         tvStatus = findViewById(R.id.tv_vitals_root_status)
         updateStatus()
 
@@ -59,6 +66,12 @@ class VitalsConfigActivity : AppCompatActivity() {
             WidgetPrefs.setVitalsFahrenheit(this, rgUnit.checkedRadioButtonId == R.id.rb_vitals_f)
             WidgetPrefs.setVitalsShowPower(this, switchPower.isChecked)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+            val themeMode = when (rgTheme.checkedRadioButtonId) {
+                R.id.rb_vitals_theme_light -> WidgetPrefs.THEME_LIGHT
+                R.id.rb_vitals_theme_dark -> WidgetPrefs.THEME_DARK
+                else -> WidgetPrefs.THEME_AUTO
+            }
+            WidgetPrefs.setRingerTheme(this, themeMode)
 
             WidgetRenderExecutor.launchRender {
                 BaseVitalsWidgetProvider.updateAllActive(applicationContext)
