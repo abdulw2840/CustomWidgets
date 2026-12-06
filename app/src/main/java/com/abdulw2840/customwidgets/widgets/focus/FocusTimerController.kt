@@ -158,10 +158,10 @@ object FocusTimerController {
         animJob = scope.launch {
             try {
                 WidgetAnimators.animateTimeline(
-                    durationMs = 240L,
+                    durationMs = 310L,
                     frameIntervalMs = 34L,
                 ) { rawT, _ ->
-                    val pulse = 1f - sin(rawT * PI).toFloat() * 0.03f
+                    val pulse = 1f - sin(rawT * PI).toFloat() * 0.045f
                     WidgetRenderExecutor.runRender {
                         BaseFocusTimerWidgetProvider.updateAllActive(
                             context = context,

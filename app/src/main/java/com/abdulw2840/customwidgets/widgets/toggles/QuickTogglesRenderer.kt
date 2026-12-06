@@ -5,8 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
@@ -15,14 +16,14 @@ import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Renders the 3-slot Quick Toggles widget (Torch | Auto-Rotate | Caffeine) as a sleek 2x1 Pill
- * or adaptive 2x2 labeled card across Color, Monochrome, and Material You styles.
+ * Renders the 3-slot Quick Toggles widget (Torch | Auto-Rotate | Caffeine) with Material-grade
+ * vector icons, mathematically aligned screen-rotation phone+arrows, lock badge, animated steam/rays,
+ * and adaptive 2x1 Pill / 2x2 Bento card across Color, Monochrome, and Material You styles.
  */
 object QuickTogglesRenderer {
 
@@ -44,6 +45,7 @@ object QuickTogglesRenderer {
         animSlot: Int = -1,
         animProgress: Float = 1f,
         slotScale: Float = 1f,
+        iconEased: Float = 1f,
         maxDimPx: Int = 960,
     ): RenderedToggles {
         val isSquare = boxHeightDp >= 96f
@@ -66,9 +68,8 @@ object QuickTogglesRenderer {
         val isRootActive = WidgetPrefs.wasRootKnownGranted(context) ||
             RootRingerManager.get(context).getCachedRootState() == true
 
-        val touchRect: RectF
-        if (isSquare) {
-            touchRect = renderSquareCard(
+        val touchRect: RectF = if (isSquare) {
+            renderSquareCard(
                 context = context,
                 canvas = canvas,
                 w = bmpW.toFloat(),
@@ -81,10 +82,11 @@ object QuickTogglesRenderer {
                 animSlot = animSlot,
                 animProgress = animProgress,
                 slotScale = slotScale,
+                iconEased = iconEased,
                 scratch = scratch,
             )
         } else {
-            touchRect = renderPill(
+            renderPill(
                 canvas = canvas,
                 w = bmpW.toFloat(),
                 h = bmpH.toFloat(),
@@ -95,6 +97,7 @@ object QuickTogglesRenderer {
                 animSlot = animSlot,
                 animProgress = animProgress,
                 slotScale = slotScale,
+                iconEased = iconEased,
                 scratch = scratch,
             )
         }
@@ -121,6 +124,7 @@ object QuickTogglesRenderer {
         animSlot: Int,
         animProgress: Float,
         slotScale: Float,
+        iconEased: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ): RectF {
         val pillRect = WidgetCanvasUtils.computePillRect(
@@ -147,17 +151,35 @@ object QuickTogglesRenderer {
 
         val states = booleanArrayOf(state.torchOn, state.autoRotateOn, state.caffeineOn)
         val inactiveIconColor = when {
-            surface.palette != null -> ColorUtils.setAlphaComponent(surface.palette.onSurfaceVariant, 210)
-            surface.isDark -> Color.argb(175, 204, 208, 216)
-            else -> Color.argb(170, 74, 80, 90)
+            surface.palette != null -> ColorUtils.setAlphaComponent(surface.palette.onSurfaceVariant, 215)
+            surface.isDark -> Color.argb(185, 212, 216, 224)
+            else -> Color.argb(178, 70, 76, 88)
         }
 
         for (i in 0..2) {
             val cx = centersStart + step * i
             val isOn = states[i]
-            val scale = if (i == animSlot && animProgress < 1f) slotScale else 1f
+            val animatingThis = i == animSlot && animProgress < 1f
+            val scale = if (animatingThis) slotScale else 1f
             val r = (circleRadius - 1f * d) * scale
             val accent = slotAccent(i, themeStyle, surface)
+
+            // Ambient warm glow inside container when toggle active
+            if (isOn) {
+                scratch.fillPaint.shader = RadialGradient(
+                    cx,
+                    cy,
+                    r * 1.15f,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(accent, if (surface.isDark) 65 else 42),
+                        Color.TRANSPARENT,
+                    ),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawCircle(cx, cy, r * 1.15f, scratch.fillPaint)
+                scratch.fillPaint.shader = null
+            }
 
             scratch.fillPaint.shader = null
             scratch.fillPaint.color = if (isOn) accent else surface.surfaceVariant
@@ -172,13 +194,36 @@ object QuickTogglesRenderer {
             }
             canvas.drawCircle(cx, cy, r, scratch.strokePaint)
 
-            if (i == animSlot && animProgress < 1f) {
-                val alpha = ((1f - animProgress) * 190).roundToInt().coerceIn(0, 255)
-                WidgetCanvasUtils.drawDotHalo(canvas, cx, cy, r + animProgress * 3.8f * d, accent, alpha, d, scratch = scratch)
+            if (animatingThis) {
+                val alpha = ((1f - animProgress) * 195).roundToInt().coerceIn(0, 255)
+                WidgetCanvasUtils.drawDotHalo(
+                    canvas = canvas,
+                    cx = cx,
+                    cy = cy,
+                    radius = r + animProgress * 3.8f * d,
+                    accentColor = accent,
+                    alpha = alpha,
+                    density = d,
+                    scratch = scratch,
+                )
             }
 
             val glyphColor = if (isOn) activeGlyphColor(themeStyle, surface) else inactiveIconColor
-            drawSlotGlyph(canvas, i, cx, cy, circleRadius * 0.44f, glyphColor, isOn, d, scratch)
+            val tRaw = if (i == animSlot) animProgress else 1f
+            val tEased = if (i == animSlot) iconEased else 1f
+            drawSlotGlyph(
+                canvas = canvas,
+                slot = i,
+                cx = cx,
+                cy = cy,
+                sizePx = circleDiameter * 0.56f,
+                color = glyphColor,
+                isOn = isOn,
+                animRaw = tRaw,
+                animEased = tEased,
+                d = d,
+                scratch = scratch,
+            )
         }
 
         return RectF(pillRect)
@@ -197,6 +242,7 @@ object QuickTogglesRenderer {
         animSlot: Int,
         animProgress: Float,
         slotScale: Float,
+        iconEased: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ): RectF {
         val pad = 7f * d
@@ -217,7 +263,7 @@ object QuickTogglesRenderer {
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.toggles_widget_label),
                 p,
-                (cw - innerPad * 2f - 20f * d).coerceAtLeast(40f * d),
+                (cw - innerPad * 2f - 22f * d).coerceAtLeast(40f * d),
             ),
             cardRect.left + innerPad,
             cardRect.top + innerPad - hFm.ascent,
@@ -240,20 +286,22 @@ object QuickTogglesRenderer {
 
         val rowsTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 7f * d
         val rowsBottom = cardRect.bottom - innerPad
-        val rowGap = 5f * d
-        val rowH = ((rowsBottom - rowsTop - rowGap * 2f) / 3f).coerceAtLeast(18f * d)
+        val rowGap = 5.5f * d
+        val rowH = ((rowsBottom - rowsTop - rowGap * 2f) / 3f).coerceAtLeast(20f * d)
 
         val states = booleanArrayOf(state.torchOn, state.autoRotateOn, state.caffeineOn)
-        val labels = arrayOf(
-            if (state.torchOn) "Flashlight • On" else "Flashlight • Off",
-            if (state.autoRotateOn) "Auto-Rotate • On" else "Rotate • Locked",
-            if (state.caffeineOn) "Caffeine • 30m" else "Caffeine • Off",
+        val titles = arrayOf("Flashlight", "Rotation", "Caffeine")
+        val badges = arrayOf(
+            if (state.torchOn) "ON" else "OFF",
+            if (state.autoRotateOn) "Auto" else "Lock",
+            if (state.caffeineOn) "30m" else "Off",
         )
 
         for (i in 0..2) {
             val top = rowsTop + (rowH + rowGap) * i
             val rowRect = RectF(cardRect.left + innerPad, top, cardRect.right - innerPad, top + rowH)
-            val scale = if (i == animSlot && animProgress < 1f) slotScale else 1f
+            val animatingThis = i == animSlot && animProgress < 1f
+            val scale = if (animatingThis) slotScale else 1f
             val isOn = states[i]
             val accent = slotAccent(i, themeStyle, surface)
 
@@ -264,19 +312,53 @@ object QuickTogglesRenderer {
             scratch.fillPaint.color = if (isOn) accent else surface.surfaceVariant
             canvas.drawRoundRect(rowRect, rowH / 2f, rowH / 2f, scratch.fillPaint)
 
-            val iconCx = rowRect.left + rowH * 0.52f
-            val glyphColor = if (isOn) activeGlyphColor(themeStyle, surface) else surface.primaryText
-            drawSlotGlyph(canvas, i, iconCx, rowRect.centerY(), rowH * 0.25f, glyphColor, isOn, d, scratch)
+            if (!isOn) {
+                scratch.strokePaint.pathEffect = null
+                scratch.strokePaint.strokeWidth = 0.85f * d
+                scratch.strokePaint.color = ColorUtils.setAlphaComponent(surface.outline, 105)
+                canvas.drawRoundRect(rowRect, rowH / 2f, rowH / 2f, scratch.strokePaint)
+            }
 
+            val iconCx = rowRect.left + rowH * 0.54f
+            val glyphColor = if (isOn) activeGlyphColor(themeStyle, surface) else surface.primaryText
+            val tRaw = if (i == animSlot) animProgress else 1f
+            val tEased = if (i == animSlot) iconEased else 1f
+            drawSlotGlyph(
+                canvas = canvas,
+                slot = i,
+                cx = iconCx,
+                cy = rowRect.centerY(),
+                sizePx = rowH * 0.56f,
+                color = glyphColor,
+                isOn = isOn,
+                animRaw = tRaw,
+                animEased = tEased,
+                d = d,
+                scratch = scratch,
+            )
+
+            // Right status chip ("ON" / "Auto" / "30m")
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+            p.textSize = (rowH * 0.30f).coerceIn(8f * d, 11f * d)
+            p.textAlign = Paint.Align.RIGHT
+            p.color = if (isOn) {
+                ColorUtils.setAlphaComponent(activeGlyphColor(themeStyle, surface), 215)
+            } else {
+                surface.secondaryText
+            }
+            val rFm = p.fontMetrics
+            val badgeX = rowRect.right - 10f * d
+            canvas.drawText(badges[i], badgeX, rowRect.centerY() - (rFm.ascent + rFm.descent) / 2f, p)
+            val badgeW = p.measureText(badges[i])
+
             p.textAlign = Paint.Align.LEFT
             p.color = if (isOn) activeGlyphColor(themeStyle, surface) else surface.primaryText
-            val textX = rowRect.left + rowH * 0.92f
-            val maxW = (rowRect.right - 10f * d - textX).coerceAtLeast(24f * d)
-            p.textSize = WidgetCanvasUtils.computeFitTextSize(labels[i], p, maxW, rowH * 0.36f, 8.5f * d)
+            val textX = rowRect.left + rowH * 0.96f
+            val maxW = (badgeX - badgeW - 6f * d - textX).coerceAtLeast(24f * d)
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(titles[i], p, maxW, rowH * 0.36f, 8.5f * d)
             val lFm = p.fontMetrics
             canvas.drawText(
-                WidgetCanvasUtils.fitTextWithEllipsis(labels[i], p, maxW),
+                WidgetCanvasUtils.fitTextWithEllipsis(titles[i], p, maxW),
                 textX,
                 rowRect.centerY() - (lFm.ascent + lFm.descent) / 2f,
                 p,
@@ -293,16 +375,21 @@ object QuickTogglesRenderer {
         slot: Int,
         cx: Float,
         cy: Float,
-        r: Float,
+        sizePx: Float,
         color: Int,
         isOn: Boolean,
+        animRaw: Float,
+        animEased: Float,
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
         when (slot) {
-            QuickTogglesController.SLOT_TORCH -> drawTorchGlyph(canvas, cx, cy, r, color, isOn, d, scratch)
-            QuickTogglesController.SLOT_ROTATE -> drawRotateGlyph(canvas, cx, cy, r, color, d, scratch)
-            else -> drawCaffeineGlyph(canvas, cx, cy, r, color, isOn, d, scratch)
+            QuickTogglesController.SLOT_TORCH ->
+                drawTorchGlyph(canvas, cx, cy, sizePx, color, isOn, animRaw, animEased, d, scratch)
+            QuickTogglesController.SLOT_ROTATE ->
+                drawRotateGlyph(canvas, cx, cy, sizePx, color, isOn, animRaw, animEased, d, scratch)
+            else ->
+                drawCaffeineGlyph(canvas, cx, cy, sizePx, color, isOn, animRaw, d, scratch)
         }
     }
 
@@ -310,100 +397,213 @@ object QuickTogglesRenderer {
         canvas: Canvas,
         cx: Float,
         cy: Float,
-        r: Float,
+        sizePx: Float,
         color: Int,
         isOn: Boolean,
+        animRaw: Float,
+        animEased: Float,
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
-        val fill = scratch.fillPaint
-        val path = scratch.path
-        fill.shader = null
-        fill.color = color
-        // Stylised flashlight barrel & flare head
-        path.reset()
-        path.moveTo(cx - r * 0.56f, cy - r * 0.55f)
-        path.lineTo(cx + r * 0.56f, cy - r * 0.55f)
-        path.lineTo(cx + r * 0.30f, cy - r * 0.05f)
-        path.lineTo(cx + r * 0.30f, cy + r * 0.78f)
-        path.lineTo(cx - r * 0.30f, cy + r * 0.78f)
-        path.lineTo(cx - r * 0.30f, cy - r * 0.05f)
-        path.close()
-        canvas.drawPath(path, fill)
+        val tilt = if (animRaw < 1f) sin(animRaw * PI).toFloat() * -12f else 0f
+        canvas.save()
+        canvas.rotate(tilt, cx, cy + sizePx * 0.2f)
 
-        if (isOn) {
-            val s = scratch.strokePaint
-            s.pathEffect = null
-            s.strokeWidth = 1.4f * d
-            s.color = color
-            canvas.drawLine(cx, cy - r * 0.75f, cx, cy - r * 1.05f, s)
-            canvas.drawLine(cx - r * 0.50f, cy - r * 0.75f, cx - r * 0.72f, cy - r * 0.98f, s)
-            canvas.drawLine(cx + r * 0.50f, cy - r * 0.75f, cx + r * 0.72f, cy - r * 0.98f, s)
+        WidgetCanvasUtils.drawVectorIcon(
+            canvas = canvas,
+            srcPath = WidgetCanvasUtils.PATH_TORCH_BODY,
+            cx = cx,
+            cy = cy + sizePx * 0.08f,
+            sizePx = sizePx * 0.94f,
+            color = color,
+            scratch = scratch,
+        )
+
+        val beamProgress = if (isOn) animEased.coerceIn(0f, 1.15f) else (1f - animRaw)
+        if (beamProgress > 0.05f) {
+            val stroke = scratch.strokePaint
+            stroke.pathEffect = null
+            stroke.strokeCap = Paint.Cap.ROUND
+            stroke.strokeWidth = (sizePx * 0.085f).coerceIn(1.2f * d, 2.2f * d)
+            stroke.color = ColorUtils.setAlphaComponent(
+                color,
+                (beamProgress.coerceIn(0f, 1f) * 240).roundToInt(),
+            )
+            val baseRayY = cy - sizePx * 0.27f
+            val rayLen = sizePx * 0.16f * beamProgress.coerceIn(0f, 1f)
+            // Center vertical + 2 diagonal outward beam rays from the crown
+            canvas.drawLine(cx, baseRayY, cx, baseRayY - rayLen, stroke)
+            canvas.drawLine(
+                cx - sizePx * 0.16f,
+                baseRayY + 0.8f * d,
+                cx - sizePx * (0.16f + 0.13f * beamProgress.coerceIn(0f, 1f)),
+                baseRayY - rayLen * 0.82f,
+                stroke,
+            )
+            canvas.drawLine(
+                cx + sizePx * 0.16f,
+                baseRayY + 0.8f * d,
+                cx + sizePx * (0.16f + 0.13f * beamProgress.coerceIn(0f, 1f)),
+                baseRayY - rayLen * 0.82f,
+                stroke,
+            )
         }
+
+        canvas.restore()
     }
 
+    /**
+     * Proper screen-rotation vs portrait-lock icon:
+     * - Auto-Rotate ON: tilted rounded phone frame (-38 deg) with twin clockwise rotation arcs & tangent arrowheads.
+     * - Auto-Rotate OFF: upright phone frame with crisp padlock cutout badge in the screen.
+     */
     private fun drawRotateGlyph(
         canvas: Canvas,
         cx: Float,
         cy: Float,
-        r: Float,
+        sizePx: Float,
         color: Int,
+        isOn: Boolean,
+        animRaw: Float,
+        animEased: Float,
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
+        val tiltDeg = if (isOn) {
+            -38f * animEased.coerceIn(0f, 1.15f)
+        } else {
+            -38f * (1f - animRaw)
+        }
+
+        // Draw rounded smartphone bezel (rotated smoothly)
+        val phoneW = sizePx * 0.44f
+        val phoneH = sizePx * 0.72f
+        val corner = phoneW * 0.24f
         val stroke = scratch.strokePaint
         stroke.pathEffect = null
-        stroke.strokeWidth = 1.85f * d
+        stroke.strokeCap = Paint.Cap.ROUND
+        stroke.strokeJoin = Paint.Join.ROUND
+        stroke.strokeWidth = (sizePx * 0.088f).coerceIn(1.3f * d, 2.3f * d)
         stroke.color = color
-        val arc = scratch.rectB.apply { set(cx - r * 0.78f, cy - r * 0.78f, cx + r * 0.78f, cy + r * 0.78f) }
-        canvas.drawArc(arc, -40f, 265f, false, stroke)
 
-        val angle = Math.toRadians(-40.0)
-        val ax = cx + r * 0.78f * cos(angle).toFloat()
-        val ay = cy + r * 0.78f * sin(angle).toFloat()
-        val path = scratch.path
-        path.reset()
-        path.moveTo(ax + r * 0.25f, ay + r * 0.12f)
-        path.lineTo(ax - r * 0.22f, ay + r * 0.28f)
-        path.lineTo(ax + r * 0.08f, ay - r * 0.26f)
-        path.close()
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = color
-        canvas.drawPath(path, scratch.fillPaint)
+        canvas.save()
+        canvas.rotate(tiltDeg, cx, cy)
+        val bezel = scratch.rectC.apply {
+            set(cx - phoneW / 2f, cy - phoneH / 2f, cx + phoneW / 2f, cy + phoneH / 2f)
+        }
+        canvas.drawRoundRect(bezel, corner, corner, stroke)
+
+        if (!isOn && animRaw > 0.25f) {
+            // Crisp closed padlock badge centered inside the upright phone bezel
+            val lockScale = ((animRaw - 0.25f) / 0.75f).coerceIn(0f, 1f)
+            WidgetCanvasUtils.drawVectorIcon(
+                canvas = canvas,
+                srcPath = WidgetCanvasUtils.PATH_LOCK_CLOSED,
+                cx = cx,
+                cy = cy,
+                sizePx = sizePx * 0.34f * (0.75f + 0.25f * lockScale),
+                color = color,
+                scratch = scratch,
+            )
+        } else {
+            // Subtle bottom navigation bar inside screen when unlocked
+            stroke.strokeWidth = (sizePx * 0.075f).coerceIn(1.0f * d, 1.8f * d)
+            canvas.drawLine(
+                cx - phoneW * 0.20f,
+                cy + phoneH * 0.30f,
+                cx + phoneW * 0.20f,
+                cy + phoneH * 0.30f,
+                stroke,
+            )
+        }
+        canvas.restore()
+
+        // Twin clockwise curved rotation arrows wrapping outside the tilted bezel
+        val sweepProg = if (isOn) animEased.coerceIn(0.15f, 1.0f) else (1f - animRaw)
+        if (sweepProg > 0.05f) {
+            val arcR = sizePx * 0.48f
+            val sweep = 62f * sweepProg
+            val arcStroke = (sizePx * 0.082f).coerceIn(1.2f * d, 2.0f * d)
+            val arrowSz = (sizePx * 0.20f).coerceIn(2.6f * d, 4.6f * d)
+            // Top-left curving clockwise toward top-right
+            WidgetCanvasUtils.drawArcWithArrowhead(
+                canvas = canvas,
+                cx = cx,
+                cy = cy,
+                radius = arcR,
+                startDeg = 196f,
+                sweepDeg = sweep,
+                arrowSize = arrowSz,
+                strokeWidth = arcStroke,
+                color = color,
+                scratch = scratch,
+            )
+            // Bottom-right curving clockwise toward bottom-left (180-deg symmetric)
+            WidgetCanvasUtils.drawArcWithArrowhead(
+                canvas = canvas,
+                cx = cx,
+                cy = cy,
+                radius = arcR,
+                startDeg = 16f,
+                sweepDeg = sweep,
+                arrowSize = arrowSz,
+                strokeWidth = arcStroke,
+                color = color,
+                scratch = scratch,
+            )
+        }
     }
 
     private fun drawCaffeineGlyph(
         canvas: Canvas,
         cx: Float,
         cy: Float,
-        r: Float,
+        sizePx: Float,
         color: Int,
         isOn: Boolean,
+        animRaw: Float,
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
-        val fill = scratch.fillPaint
+        val bounceY = if (animRaw < 1f) -sin(animRaw * PI).toFloat() * sizePx * 0.08f else 0f
+
+        WidgetCanvasUtils.drawVectorIcon(
+            canvas = canvas,
+            srcPath = WidgetCanvasUtils.PATH_CAFFEINE_CUP,
+            cx = cx,
+            cy = cy + sizePx * 0.06f + bounceY,
+            sizePx = sizePx * 0.90f,
+            color = color,
+            scratch = scratch,
+        )
+
+        // Porcelain saucer line
         val stroke = scratch.strokePaint
-        fill.shader = null
-        fill.color = color
-        // Minimal coffee cup body + handle + steam
-        val cup = scratch.rectB.apply {
-            set(cx - r * 0.62f, cy - r * 0.22f, cx + r * 0.38f, cy + r * 0.72f)
-        }
-        canvas.drawRoundRect(cup, r * 0.22f, r * 0.22f, fill)
-
         stroke.pathEffect = null
-        stroke.strokeWidth = 1.6f * d
+        stroke.strokeCap = Paint.Cap.ROUND
+        stroke.strokeWidth = (sizePx * 0.082f).coerceIn(1.2f * d, 2.0f * d)
         stroke.color = color
-        val handle = scratch.rectC.apply {
-            set(cx + r * 0.22f, cy - r * 0.08f, cx + r * 0.74f, cy + r * 0.44f)
-        }
-        canvas.drawArc(handle, -90f, 180f, false, stroke)
+        val saucerY = cy + sizePx * 0.37f + bounceY * 0.4f
+        canvas.drawLine(cx - sizePx * 0.26f, saucerY, cx + sizePx * 0.20f, saucerY, stroke)
 
-        if (isOn) {
-            stroke.strokeWidth = 1.3f * d
-            canvas.drawLine(cx - r * 0.30f, cy - r * 0.44f, cx - r * 0.22f, cy - r * 0.80f, stroke)
-            canvas.drawLine(cx + r * 0.06f, cy - r * 0.44f, cx + r * 0.14f, cy - r * 0.80f, stroke)
+        // Two rising S-curve aromatic steam tendrils when active
+        val steamVis = if (isOn) animRaw else (1f - animRaw)
+        if (steamVis > 0.06f) {
+            stroke.strokeWidth = (sizePx * 0.072f).coerceIn(1.0f * d, 1.7f * d)
+            stroke.color = ColorUtils.setAlphaComponent(color, (steamVis * 235).roundToInt().coerceIn(0, 255))
+            val path = scratch.path
+            path.fillType = android.graphics.Path.FillType.WINDING
+            val drift = sin(animRaw * PI * 3.0).toFloat() * sizePx * 0.04f
+            for (idx in 0..1) {
+                val sx = cx - sizePx * 0.16f + idx * sizePx * 0.22f
+                val botY = cy - sizePx * 0.16f + bounceY
+                val topY = botY - sizePx * 0.24f * steamVis.coerceIn(0.2f, 1f)
+                val midY = (botY + topY) / 2f
+                path.reset()
+                path.moveTo(sx, botY)
+                path.quadTo(sx - sizePx * 0.07f + drift, midY, sx + sizePx * 0.04f - drift, topY)
+                canvas.drawPath(path, stroke)
+            }
         }
     }
 

@@ -15,13 +15,16 @@ import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetMaterialYouPalette
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Adaptive Nothing OS / Monochrome / Material You Canvas renderer for Focus Timer.
- * Works alongside live Google Sans Flex Chronometer overlay when running, and draws crisp
- * static duration typography when paused/idle in Pill, Square Card, or Circle shapes.
+ * Features Material rounded icons, dotted Nothing orbital countdown dial on Circle & 2x2 Card,
+ * live Google Sans Flex Chronometer overlay while running, and silky halo transitions.
  */
 object FocusTimerRenderer {
 
@@ -81,7 +84,6 @@ object FocusTimerRenderer {
             if (state.isBreakPhase) R.string.focus_phase_break else R.string.focus_phase_focus,
         )
         val timeText = FocusTimerController.formatDuration(state.remainingMs)
-
         val invScale = 1f / bounds.scaleDown
 
         val chronoRect = RectF()
@@ -199,7 +201,7 @@ object FocusTimerRenderer {
         val orbR = orbDiameter / 2f
         val cy = pillRect.centerY()
 
-        // Left: Play/Pause Orbital Ring Button
+        // Left: Orbital Play/Pause Ring
         val leftCx = pillRect.left + slotPad + orbR
         scratch.fillPaint.shader = null
         scratch.fillPaint.color = surface.surfaceVariant
@@ -209,6 +211,7 @@ object FocusTimerRenderer {
             set(leftCx - orbR + 2f * d, cy - orbR + 2f * d, leftCx + orbR - 2f * d, cy + orbR - 2f * d)
         }
         scratch.strokePaint.pathEffect = null
+        scratch.strokePaint.strokeCap = Paint.Cap.ROUND
         scratch.strokePaint.strokeWidth = 2.4f * d
         scratch.strokePaint.color = ColorUtils.setAlphaComponent(accent, 65)
         canvas.drawArc(arcRect, -90f, 360f, false, scratch.strokePaint)
@@ -220,24 +223,34 @@ object FocusTimerRenderer {
             WidgetCanvasUtils.drawDotHalo(canvas, leftCx, cy, orbR + haloProgress * 3.4f * d, accent, alpha, d, scratch = scratch)
         }
 
-        drawPlayPauseGlyph(canvas, leftCx, cy, orbR * 0.42f, surface.primaryText, state.running, scratch)
+        drawPlayPauseGlyph(canvas, leftCx, cy, orbDiameter * 0.50f, surface.primaryText, state.running, d, scratch)
 
-        // Right: Reset / Cycle Preset mini orb
+        // Right: Reset arrows / Cycle Preset mini orb
         val rightCx = pillRect.right - slotPad - orbR
         scratch.fillPaint.color = ColorUtils.setAlphaComponent(accent, if (surface.isDark) 42 else 28)
-        canvas.drawCircle(rightCx, cy, orbR - 3f * d, scratch.fillPaint)
-        drawResetOrNextGlyph(
-            canvas,
-            rightCx,
-            cy,
-            orbR * 0.36f,
-            accent,
-            isReset = state.running || state.remainingMs < state.totalMs - 1000L,
-            d = d,
-            scratch = scratch,
-        )
+        canvas.drawCircle(rightCx, cy, orbR - 2.5f * d, scratch.fillPaint)
+        val isResettable = state.running || state.remainingMs < state.totalMs - 1000L
+        if (isResettable) {
+            WidgetCanvasUtils.drawVectorIcon(
+                canvas = canvas,
+                srcPath = WidgetCanvasUtils.PATH_RESET_ARROWS,
+                cx = rightCx,
+                cy = cy,
+                sizePx = orbDiameter * 0.46f,
+                color = accent,
+                scratch = scratch,
+            )
+        } else {
+            val p = scratch.textPaint
+            p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+            p.textAlign = Paint.Align.CENTER
+            p.color = accent
+            p.textSize = (orbDiameter * 0.30f).coerceIn(8.5f * d, 12f * d)
+            val mFm = p.fontMetrics
+            canvas.drawText("${state.presetMinutes}m", rightCx, cy - (mFm.ascent + mFm.descent) / 2f, p)
+        }
 
-        // Center area: phase subtitle on top + time readout
+        // Center area
         val centerLeft = leftCx + orbR + 5f * d
         val centerRight = rightCx - orbR - 5f * d
         val centerMaxW = (centerRight - centerLeft).coerceAtLeast(28f * d)
@@ -265,7 +278,7 @@ object FocusTimerRenderer {
         val timeBottom = pillRect.bottom - 5f * d
         outChronoRect.set(centerLeft, timeTop, centerRight, timeBottom)
 
-        val timePx = (pillH * 0.33f).coerceIn(11f * d, 19f * d)
+        val timePx = (pillH * 0.34f).coerceIn(11f * d, 19.5f * d)
         if (!state.running) {
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             p.textAlign = Paint.Align.CENTER
@@ -281,7 +294,7 @@ object FocusTimerRenderer {
         }
 
         canvas.restore()
-        return timePx / d
+        return (timePx / d).coerceIn(11f, 24f)
     }
 
     private fun renderCircle(
@@ -332,15 +345,20 @@ object FocusTimerRenderer {
         canvas.drawCircle(cx, cy, r, scratch.strokePaint)
 
         val ringInset = (r * 0.14f).coerceIn(4f * d, 9f * d)
-        val ringStroke = (r * 0.10f).coerceIn(2.6f * d, 5f * d)
+        val ringStroke = (r * 0.095f).coerceIn(2.6f * d, 4.8f * d)
         val ringR = r - ringInset
-        val arcRect = scratch.rectB.apply { set(cx - ringR, cy - ringR, cx + ringR, cy + ringR) }
 
+        // Delicate Nothing dot perimeter ticks inside the outer rim
+        if (r >= 26f * d) {
+            drawDialTickDots(canvas, cx, cy, ringR, progress, surface, accent, d, scratch)
+        }
+
+        val arcRect = scratch.rectB.apply { set(cx - ringR, cy - ringR, cx + ringR, cy + ringR) }
         val trackPaint = scratch.strokePaint
         trackPaint.pathEffect = null
         trackPaint.strokeWidth = ringStroke
         trackPaint.strokeCap = Paint.Cap.ROUND
-        trackPaint.color = surface.surfaceVariant
+        trackPaint.color = ColorUtils.setAlphaComponent(surface.surfaceVariant, 220)
         canvas.drawArc(arcRect, -90f, 360f, false, trackPaint)
 
         trackPaint.color = accent
@@ -351,20 +369,20 @@ object FocusTimerRenderer {
             WidgetCanvasUtils.drawDotHalo(canvas, cx, cy, r + haloProgress * 3.2f * d, accent, alpha, d, scratch = scratch)
         }
 
-        val innerW = ringR * 1.46f
+        val innerW = ringR * 1.44f
         val p = scratch.textPaint
         p.textAlign = Paint.Align.CENTER
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
 
         if (r >= 28f * d) {
             p.color = accent
-            p.textSize = (r * 0.18f).coerceIn(7.5f * d, 10.5f * d)
+            p.textSize = (r * 0.17f).coerceIn(7.5f * d, 10.5f * d)
             val lFm = p.fontMetrics
             canvas.drawText(phaseLabel, cx, cy - ringR * 0.56f - (lFm.ascent + lFm.descent) / 2f, p)
         }
 
         val timePx = (r * 0.42f).coerceIn(11f * d, 24f * d)
-        outChronoRect.set(cx - innerW / 2f, cy - r * 0.30f, cx + innerW / 2f, cy + r * 0.30f)
+        outChronoRect.set(cx - innerW / 2f, cy - r * 0.28f, cx + innerW / 2f, cy + r * 0.28f)
 
         if (!state.running) {
             p.color = surface.primaryText
@@ -374,7 +392,7 @@ object FocusTimerRenderer {
         }
 
         if (r >= 26f * d) {
-            drawPlayPauseGlyph(canvas, cx, cy + ringR * 0.58f, (r * 0.14f).coerceIn(3.5f * d, 7f * d), accent, state.running, scratch)
+            drawPlayPauseGlyph(canvas, cx, cy + ringR * 0.56f, (r * 0.26f).coerceIn(8f * d, 15f * d), accent, state.running, d, scratch)
         }
 
         canvas.restore()
@@ -407,10 +425,24 @@ object FocusTimerRenderer {
 
         WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, min(cw, ch) * 0.16f, surface, d, scratch)
 
-        val innerPad = (min(cw, ch) * 0.09f).coerceIn(9f * d, 14f * d)
+        scratch.fillPaint.shader = RadialGradient(
+            cardRect.centerX(),
+            cardRect.top + ch * 0.42f,
+            min(cw, ch) * 0.44f,
+            intArrayOf(
+                ColorUtils.setAlphaComponent(accent, if (surface.isDark) 40 else 24),
+                Color.TRANSPARENT,
+            ),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cardRect.centerX(), cardRect.top + ch * 0.42f, min(cw, ch) * 0.44f, scratch.fillPaint)
+        scratch.fillPaint.shader = null
+
+        val innerPad = (min(cw, ch) * 0.085f).coerceIn(8f * d, 13f * d)
         val p = scratch.textPaint
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        p.textSize = (ch * 0.082f).coerceIn(10f * d, 13f * d)
+        p.textSize = (ch * 0.078f).coerceIn(9.5f * d, 12.5f * d)
         p.color = accent
         p.textAlign = Paint.Align.LEFT
         val hFm = p.fontMetrics
@@ -422,71 +454,97 @@ object FocusTimerRenderer {
             canvas.drawText("${state.completedSessions} done", cardRect.right - innerPad, cardRect.top + innerPad - hFm.ascent, p)
         }
 
-        val btnH = (ch * 0.22f).coerceIn(26f * d, 36f * d)
+        val btnH = (ch * 0.21f).coerceIn(25f * d, 34f * d)
         val btnY = cardRect.bottom - innerPad - btnH
         val playW = (cw - innerPad * 2f - 6f * d) * 0.64f
         val playRect = RectF(cardRect.left + innerPad, btnY, cardRect.left + innerPad + playW, btnY + btnH)
         val resetRect = RectF(playRect.right + 6f * d, btnY, cardRect.right - innerPad, btnY + btnH)
 
-        // Hero Timer Arc & Time Readout
-        val heroTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 4f * d
-        val heroBottom = btnY - 6f * d
-        val heroH = (heroBottom - heroTop).coerceAtLeast(36f * d)
-        val arcBarRect = scratch.rectB.apply {
-            set(cardRect.left + innerPad, heroTop, cardRect.right - innerPad, heroTop + 5f * d)
-        }
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = surface.surfaceVariant
-        canvas.drawRoundRect(arcBarRect, 2.5f * d, 2.5f * d, scratch.fillPaint)
-        arcBarRect.right = arcBarRect.left + (cardRect.right - innerPad - arcBarRect.left) * progress
-        scratch.fillPaint.color = accent
-        canvas.drawRoundRect(arcBarRect, 2.5f * d, 2.5f * d, scratch.fillPaint)
+        // Hero Centerpiece: 300-deg Orbital Focus Dial with Perimeter Dot Markers
+        val dialTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 3f * d
+        val dialBottom = btnY - 5f * d
+        val dialH = (dialBottom - dialTop).coerceAtLeast(38f * d)
+        val dialR = (min(cw - innerPad * 2f, dialH) * 0.46f).coerceIn(18f * d, 46f * d)
+        val dialCx = cardRect.centerX()
+        val dialCy = (dialTop + dialBottom) / 2f
 
-        outChronoRect.set(cardRect.left + innerPad, heroTop + 7f * d, cardRect.right - innerPad, heroBottom)
-        val timePx = (heroH * 0.48f).coerceIn(18f * d, 34f * d)
+        drawDialTickDots(canvas, dialCx, dialCy, dialR + 2.8f * d, progress, surface, accent, d, scratch)
+
+        val dialStroke = (dialR * 0.12f).coerceIn(2.8f * d, 5.0f * d)
+        val dialArc = scratch.rectB.apply { set(dialCx - dialR, dialCy - dialR, dialCx + dialR, dialCy + dialR) }
+        scratch.strokePaint.pathEffect = null
+        scratch.strokePaint.strokeWidth = dialStroke
+        scratch.strokePaint.strokeCap = Paint.Cap.ROUND
+        scratch.strokePaint.color = surface.surfaceVariant
+        canvas.drawArc(dialArc, 125f, 290f, false, scratch.strokePaint)
+
+        scratch.strokePaint.color = accent
+        canvas.drawArc(dialArc, 125f, 290f * progress, false, scratch.strokePaint)
+
+        val innerW = dialR * 1.46f
+        val timePx = (dialR * 0.56f).coerceIn(14f * d, 28f * d)
+        outChronoRect.set(dialCx - innerW / 2f, dialCy - dialR * 0.42f, dialCx + innerW / 2f, dialCy + dialR * 0.42f)
 
         if (!state.running) {
             p.textAlign = Paint.Align.CENTER
             p.color = surface.primaryText
-            p.textSize = WidgetCanvasUtils.computeFitTextSize(timeText, p, outChronoRect.width(), timePx, 14f * d)
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(timeText, p, innerW, timePx, 12f * d)
             val tFm = p.fontMetrics
             canvas.drawText(
                 timeText,
-                outChronoRect.centerX(),
-                outChronoRect.centerY() - (tFm.ascent + tFm.descent) / 2f,
+                dialCx,
+                dialCy - (tFm.ascent + tFm.descent) / 2f,
                 p,
             )
         }
 
-        // Bottom Buttons
+        // Bottom Controls
+        scratch.fillPaint.shader = null
         scratch.fillPaint.color = accent
         canvas.drawRoundRect(playRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
         val glyphOnAccent = surface.palette?.onPrimary
             ?: if (surface.isDark) Color.rgb(20, 22, 26) else Color.WHITE
-        p.textAlign = Paint.Align.CENTER
-        p.color = glyphOnAccent
-        p.textSize = (btnH * 0.36f).coerceIn(10f * d, 13f * d)
-        val bFm = p.fontMetrics
-        canvas.drawText(
-            if (state.running) "Pause" else "Start",
-            playRect.centerX(),
-            playRect.centerY() - (bFm.ascent + bFm.descent) / 2f,
-            p,
-        )
 
+        // Icon + Label inside Start/Pause pill
+        val btnGlyphSize = btnH * 0.46f
+        val btnText = if (state.running) "Pause" else "Start"
+        p.textAlign = Paint.Align.LEFT
+        p.color = glyphOnAccent
+        p.textSize = (btnH * 0.36f).coerceIn(9.5f * d, 12.5f * d)
+        val bFm = p.fontMetrics
+        val labelW = p.measureText(btnText)
+        val pairW = btnGlyphSize + 3f * d + labelW
+        val pairLeft = playRect.centerX() - pairW / 2f
+        drawPlayPauseGlyph(canvas, pairLeft + btnGlyphSize * 0.42f, playRect.centerY(), btnGlyphSize, glyphOnAccent, state.running, d, scratch)
+        canvas.drawText(btnText, pairLeft + btnGlyphSize + 2f * d, playRect.centerY() - (bFm.ascent + bFm.descent) / 2f, p)
+
+        // Reset / Cycle Preset button
         scratch.fillPaint.color = surface.surfaceVariant
         canvas.drawRoundRect(resetRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
+        p.textAlign = Paint.Align.CENTER
         p.color = surface.primaryText
-        val secondaryLabel = if (state.running || state.remainingMs < state.totalMs - 1000L) "Reset" else "${state.presetMinutes}m"
-        canvas.drawText(secondaryLabel, resetRect.centerX(), resetRect.centerY() - (bFm.ascent + bFm.descent) / 2f, p)
+        val isResettable = state.running || state.remainingMs < state.totalMs - 1000L
+        if (isResettable) {
+            WidgetCanvasUtils.drawVectorIcon(
+                canvas = canvas,
+                srcPath = WidgetCanvasUtils.PATH_RESET_ARROWS,
+                cx = resetRect.centerX(),
+                cy = resetRect.centerY(),
+                sizePx = btnH * 0.52f,
+                color = surface.primaryText,
+                scratch = scratch,
+            )
+        } else {
+            canvas.drawText("${state.presetMinutes}m", resetRect.centerX(), resetRect.centerY() - (bFm.ascent + bFm.descent) / 2f, p)
+        }
 
         if (haloProgress < 1f) {
             val alpha = ((1f - haloProgress) * 165).roundToInt().coerceIn(0, 255)
             WidgetCanvasUtils.drawDotHalo(
                 canvas,
-                cardRect.centerX(),
-                cardRect.centerY(),
-                min(cw, ch) * 0.48f + haloProgress * 4f * d,
+                dialCx,
+                dialCy,
+                dialR + haloProgress * 4.5f * d,
                 accent,
                 alpha,
                 d,
@@ -495,63 +553,70 @@ object FocusTimerRenderer {
         }
 
         canvas.restore()
-        return (timePx / d).coerceIn(14f, 30f)
+        return (timePx / d).coerceIn(13f, 28f)
+    }
+
+    private fun drawDialTickDots(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        progress: Float,
+        surface: WidgetCanvasUtils.SurfaceColors,
+        accent: Int,
+        d: Float,
+        scratch: WidgetCanvasUtils.RenderScratch,
+    ) {
+        val count = 16
+        val dotR = 1.25f * d
+        val p = scratch.fillPaint
+        p.shader = null
+        for (i in 0 until count) {
+            val frac = i.toFloat() / (count - 1).coerceAtLeast(1)
+            val deg = 125f + 290f * frac
+            val rad = Math.toRadians(deg.toDouble())
+            val dx = cx + (radius * cos(rad)).toFloat()
+            val dy = cy + (radius * sin(rad)).toFloat()
+            p.color = if (frac <= progress) {
+                ColorUtils.setAlphaComponent(accent, 190)
+            } else {
+                ColorUtils.setAlphaComponent(surface.secondaryText, 55)
+            }
+            canvas.drawCircle(dx, dy, dotR, p)
+        }
     }
 
     private fun drawPlayPauseGlyph(
         canvas: Canvas,
         cx: Float,
         cy: Float,
-        r: Float,
+        sizePx: Float,
         color: Int,
         isRunning: Boolean,
+        d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
-        val fill = scratch.fillPaint
-        fill.shader = null
-        fill.color = color
         if (isRunning) {
-            val barW = r * 0.34f
-            val barH = r * 1.15f
-            val gap = r * 0.24f
+            val fill = scratch.fillPaint
+            fill.shader = null
+            fill.color = color
+            val barW = (sizePx * 0.22f).coerceAtLeast(1.8f * d)
+            val barH = sizePx * 0.62f
+            val gap = barW * 0.52f
             val left = RectF(cx - gap - barW, cy - barH / 2f, cx - gap, cy + barH / 2f)
             val right = RectF(cx + gap, cy - barH / 2f, cx + gap + barW, cy + barH / 2f)
             canvas.drawRoundRect(left, barW / 2f, barW / 2f, fill)
             canvas.drawRoundRect(right, barW / 2f, barW / 2f, fill)
         } else {
-            val path = scratch.path
-            path.reset()
-            path.moveTo(cx - r * 0.38f, cy - r * 0.62f)
-            path.lineTo(cx + r * 0.68f, cy)
-            path.lineTo(cx - r * 0.38f, cy + r * 0.62f)
-            path.close()
-            canvas.drawPath(path, fill)
-        }
-    }
-
-    private fun drawResetOrNextGlyph(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        r: Float,
-        color: Int,
-        isReset: Boolean,
-        d: Float,
-        scratch: WidgetCanvasUtils.RenderScratch,
-    ) {
-        if (isReset) {
-            val p = scratch.fillPaint
-            p.shader = null
-            p.color = color
-            val sq = RectF(cx - r * 0.55f, cy - r * 0.55f, cx + r * 0.55f, cy + r * 0.55f)
-            canvas.drawRoundRect(sq, 1.8f * d, 1.8f * d, p)
-        } else {
-            val s = scratch.strokePaint
-            s.pathEffect = null
-            s.strokeWidth = 1.7f * d
-            s.color = color
-            canvas.drawLine(cx - r * 0.62f, cy, cx + r * 0.62f, cy, s)
-            canvas.drawLine(cx, cy - r * 0.62f, cx, cy + r * 0.62f, s)
+            WidgetCanvasUtils.drawVectorIcon(
+                canvas = canvas,
+                srcPath = WidgetCanvasUtils.PATH_PLAY_ROUNDED,
+                cx = cx + sizePx * 0.04f,
+                cy = cy,
+                sizePx = sizePx,
+                color = color,
+                scratch = scratch,
+            )
         }
     }
 

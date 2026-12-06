@@ -83,6 +83,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             animSlot: Int = -1,
             animProgress: Float = 1f,
             slotScale: Float = 1f,
+            iconEased: Float = 1f,
             maxDimPx: Int = 960,
         ) {
             val app = context.applicationContext
@@ -103,6 +104,7 @@ abstract class BaseQuickTogglesWidgetProvider(
                             animSlot = animSlot,
                             animProgress = animProgress,
                             slotScale = slotScale,
+                            iconEased = iconEased,
                             maxDimPx = maxDimPx,
                         ),
                     )
@@ -119,6 +121,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             animSlot: Int = -1,
             animProgress: Float = 1f,
             slotScale: Float = 1f,
+            iconEased: Float = 1f,
             maxDimPx: Int = 960,
         ): RemoteViews {
             val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
@@ -136,6 +139,7 @@ abstract class BaseQuickTogglesWidgetProvider(
                 animSlot = animSlot,
                 animProgress = animProgress,
                 slotScale = slotScale,
+                iconEased = iconEased,
                 maxDimPx = maxDimPx,
             )
 

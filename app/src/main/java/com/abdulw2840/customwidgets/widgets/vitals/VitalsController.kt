@@ -150,12 +150,12 @@ object VitalsController {
                     null
                 }
 
-                // First radar sweep pulse (0 -> 0.55 while querying root telemetry if enabled)
+                // Smooth cascade from 0.18 -> 1.0 across rings, storage bar & dot LEDs
                 WidgetAnimators.animateTimeline(
                     durationMs = 260L,
-                    frameIntervalMs = 36L,
+                    frameIntervalMs = 34L,
                 ) { rawT, _ ->
-                    val wave = rawT * 0.6f
+                    val wave = 0.18f + rawT * 0.42f
                     WidgetRenderExecutor.runRender {
                         BaseVitalsWidgetProvider.updateAllActive(
                             context = app,
@@ -176,13 +176,13 @@ object VitalsController {
 
                 WidgetHaptics.complete(app)
 
-                // Settle wave landing on fresh snapshot (~240ms)
+                // Spring settle landing on fresh snapshot (~280ms)
                 WidgetAnimators.animateTimeline(
-                    durationMs = 240L,
-                    frameIntervalMs = 36L,
+                    durationMs = 280L,
+                    frameIntervalMs = 34L,
                     interpolator = sweepOvershoot,
                 ) { rawT, easedT ->
-                    val wave = 0.6f + easedT.coerceIn(0f, 1.08f) * 0.4f
+                    val wave = 0.60f + easedT.coerceIn(0f, 1.08f) * 0.40f
                     WidgetRenderExecutor.runRender {
                         BaseVitalsWidgetProvider.updateAllActive(
                             context = app,

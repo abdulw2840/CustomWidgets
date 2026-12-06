@@ -44,7 +44,7 @@ object QuickTogglesController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val busy = AtomicBoolean(false)
-    private val popInterpolator = OvershootInterpolator(1.25f)
+    private val spring = OvershootInterpolator(1.18f)
 
     fun readState(context: Context): ToggleState {
         val rotateOn = runCatching {
@@ -84,18 +84,19 @@ object QuickTogglesController {
                     executeToggle(app, slot, initialState)
                 }
 
-                // Instant responsive ~240ms pop & halo pulse on the tapped capsule orb
+                val optimisticState = when (slot) {
+                    SLOT_TORCH -> initialState.copy(torchOn = !initialState.torchOn)
+                    SLOT_ROTATE -> initialState.copy(autoRotateOn = !initialState.autoRotateOn)
+                    else -> initialState.copy(caffeineOn = !initialState.caffeineOn)
+                }
+
+                // 310ms wall-clock ~28fps spring pop + per-icon choreographed transition
                 WidgetAnimators.animateTimeline(
-                    durationMs = 240L,
+                    durationMs = 310L,
                     frameIntervalMs = 34L,
-                    interpolator = popInterpolator,
-                ) { rawT, _ ->
-                    val pulseScale = 1f + sin(rawT * PI).toFloat() * 0.12f
-                    val optimisticState = when (slot) {
-                        SLOT_TORCH -> initialState.copy(torchOn = !initialState.torchOn)
-                        SLOT_ROTATE -> initialState.copy(autoRotateOn = !initialState.autoRotateOn)
-                        else -> initialState.copy(caffeineOn = !initialState.caffeineOn)
-                    }
+                    interpolator = spring,
+                ) { rawT, easedT ->
+                    val pulseScale = 1f + sin(rawT * PI).toFloat() * 0.095f
                     WidgetRenderExecutor.runRender {
                         BaseQuickTogglesWidgetProvider.updateAllActive(
                             context = app,
@@ -103,6 +104,7 @@ object QuickTogglesController {
                             animSlot = slot,
                             animProgress = rawT,
                             slotScale = pulseScale,
+                            iconEased = easedT,
                             maxDimPx = if (rawT < 1f) 700 else 960,
                         )
                     }

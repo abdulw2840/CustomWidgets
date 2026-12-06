@@ -4,13 +4,17 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.PathParser
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Shared drawing primitives, cached Typefaces, reusable scratch objects, and surface tokens
@@ -45,6 +49,39 @@ object WidgetCanvasUtils {
         val rectB = RectF()
         val rectC = RectF()
         val path = Path()
+        val workPath = Path()
+        val matrix = Matrix()
+    }
+
+    val PATH_BOLT: Path = parseEvenOdd(
+        "M11,21h-1l1,-7H7.5c-0.88,0 -0.33,-0.75 -0.31,-0.78C8.48,10.94 10.42,7.54 13,3h1l-1,7h3.5c0.49,0 0.56,0.33 0.47,0.51l-0.07,0.15C12.96,17.55 11,21 11,21z",
+    )
+    val PATH_CPU_CHIP: Path = parseEvenOdd(
+        "M9,3v2H7C5.9,5 5,5.9 5,7v2H3v2h2v2H3v2h2v2c0,1.1 0.9,2 2,2h2v2h2v-2h2v2h2v-2h2c1.1,0 2,-0.9 2,-2v-2h2v-2h-2v-2h2V9h-2V7c0,-1.1 -0.9,-2 -2,-2h-2V3h-2v2h-2V3H9zM15,9v6H9V9H15z",
+    )
+    val PATH_STORAGE: Path = parseEvenOdd(
+        "M4,6c0,-1.1 0.9,-2 2,-2h12c1.1,0 2,0.9 2,2v12c0,1.1 -0.9,2 -2,2H6c-1.1,0 -2,-0.9 -2,-2V6zM7,8v2h10V8H7zM7,14v2h6v-2H7z",
+    )
+    val PATH_TORCH_BODY: Path = parseEvenOdd(
+        "M7,5v2.2L9.2,10v9.5c0,1.38 1.12,2.5 2.5,2.5h0.6c1.38,0 2.5,-1.12 2.5,-2.5V10L17,7.2V5H7zM12,15.5c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z",
+    )
+    val PATH_CAFFEINE_CUP: Path = parseEvenOdd(
+        "M18.5,8H6c-1.1,0 -2,0.9 -2,2v4.5c0,3.04 2.46,5.5 5.5,5.5h3c2.55,0 4.69,-1.74 5.31,-4.1H18.5c1.93,0 3.5,-1.57 3.5,-3.5S20.43,8 18.5,8zM18.5,14h-0.5v-4h0.5c1.1,0 2,0.9 2,2s-0.9,2 -2,2z",
+    )
+    val PATH_LOCK_CLOSED: Path = parseEvenOdd(
+        "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM9,6c0,-1.66 1.34,-3 3,-3s3,1.34 3,3v2H9V6zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",
+    )
+    val PATH_PLAY_ROUNDED: Path = parseEvenOdd(
+        "M8.5,6.82v10.36c0,0.79 0.87,1.27 1.54,0.84l8.14,-5.18c0.62,-0.39 0.62,-1.29 0,-1.69L10.04,5.98C9.37,5.55 8.5,6.03 8.5,6.82z",
+    )
+    val PATH_RESET_ARROWS: Path = parseEvenOdd(
+        "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z",
+    )
+
+    private fun parseEvenOdd(data: String): Path {
+        return PathParser.createPathFromPathData(data).apply {
+            fillType = Path.FillType.EVEN_ODD
+        }
     }
 
     private val threadScratch = object : ThreadLocal<RenderScratch>() {
@@ -243,5 +280,88 @@ object WidgetCanvasUtils {
             }
         }
         return text.substring(0, best) + ellipsis
+    }
+
+    /** Draws a 24x24 viewport vector [srcPath] centered at ([cx], [cy]) with pixel box [sizePx]. */
+    fun drawVectorIcon(
+        canvas: Canvas,
+        srcPath: Path,
+        cx: Float,
+        cy: Float,
+        sizePx: Float,
+        color: Int,
+        rotationDeg: Float = 0f,
+        scratch: RenderScratch = scratch(),
+    ) {
+        val scale = sizePx / 24f
+        val m = scratch.matrix
+        m.reset()
+        m.postTranslate(-12f, -12f)
+        m.postScale(scale, scale)
+        if (rotationDeg != 0f) {
+            m.postRotate(rotationDeg)
+        }
+        m.postTranslate(cx, cy)
+
+        scratch.workPath.reset()
+        srcPath.transform(m, scratch.workPath)
+        scratch.workPath.fillType = srcPath.fillType
+
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = color
+        canvas.drawPath(scratch.workPath, scratch.fillPaint)
+    }
+
+    /**
+     * Draws a circular arc from [startDeg] spanning [sweepDeg] and places a tangent arrowhead
+     * accurately at the *leading tip* ([startDeg] + [sweepDeg]) facing the travel direction.
+     */
+    fun drawArcWithArrowhead(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        startDeg: Float,
+        sweepDeg: Float,
+        arrowSize: Float,
+        strokeWidth: Float,
+        color: Int,
+        scratch: RenderScratch = scratch(),
+    ) {
+        if (kotlin.math.abs(sweepDeg) < 4f) return
+        val arc = scratch.rectB.apply {
+            set(cx - radius, cy - radius, cx + radius, cy + radius)
+        }
+        val stroke = scratch.strokePaint
+        stroke.pathEffect = null
+        stroke.strokeWidth = strokeWidth
+        stroke.strokeCap = Paint.Cap.ROUND
+        stroke.color = color
+        canvas.drawArc(arc, startDeg, sweepDeg, false, stroke)
+
+        val endRad = Math.toRadians((startDeg + sweepDeg).toDouble())
+        val rx = cos(endRad).toFloat()
+        val ry = sin(endRad).toFloat()
+        val dir = if (sweepDeg >= 0f) 1f else -1f
+        val tx = -ry * dir
+        val ty = rx * dir
+
+        val ax = cx + radius * rx
+        val ay = cy + radius * ry
+        val tipLen = arrowSize * 0.72f
+        val backLen = arrowSize * 0.42f
+        val wing = arrowSize * 0.54f
+
+        val p = scratch.path
+        p.reset()
+        p.fillType = Path.FillType.WINDING
+        p.moveTo(ax + tx * tipLen, ay + ty * tipLen)
+        p.lineTo(ax - tx * backLen + rx * wing, ay - ty * backLen + ry * wing)
+        p.lineTo(ax - tx * backLen - rx * wing, ay - ty * backLen - ry * wing)
+        p.close()
+
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = color
+        canvas.drawPath(p, scratch.fillPaint)
     }
 }

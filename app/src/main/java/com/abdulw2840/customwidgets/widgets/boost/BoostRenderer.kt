@@ -711,19 +711,15 @@ object BoostRenderer {
         color: Int,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
-        val path = scratch.path
-        path.reset()
-        path.moveTo(cx + r * 0.18f, cy - r * 0.95f)
-        path.lineTo(cx - r * 0.65f, cy + r * 0.12f)
-        path.lineTo(cx - r * 0.05f, cy + r * 0.12f)
-        path.lineTo(cx - r * 0.22f, cy + r * 0.95f)
-        path.lineTo(cx + r * 0.65f, cy - r * 0.12f)
-        path.lineTo(cx + r * 0.05f, cy - r * 0.12f)
-        path.close()
-
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = color
-        canvas.drawPath(path, scratch.fillPaint)
+        WidgetCanvasUtils.drawVectorIcon(
+            canvas = canvas,
+            srcPath = WidgetCanvasUtils.PATH_BOLT,
+            cx = cx,
+            cy = cy,
+            sizePx = r * 2.15f,
+            color = color,
+            scratch = scratch,
+        )
     }
 
     private fun resolveAccent(
