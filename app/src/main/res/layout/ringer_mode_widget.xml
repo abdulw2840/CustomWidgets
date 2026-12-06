@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/ringer_pill_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:id="@+id/ringer_touch_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/btn_ringer_silent"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/ringer_segment_ripple"
+            android:clickable="true"
+            android:contentDescription="@string/ringer_mode_silent"
+            android:focusable="true" />
+
+        <FrameLayout
+            android:id="@+id/btn_ringer_vibrate"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/ringer_segment_ripple"
+            android:clickable="true"
+            android:contentDescription="@string/ringer_mode_vibrate"
+            android:focusable="true" />
+
+        <FrameLayout
+            android:id="@+id/btn_ringer_sound"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/ringer_segment_ripple"
+            android:clickable="true"
+            android:contentDescription="@string/ringer_mode_sound"
+            android:focusable="true" />
+
+    </LinearLayout>
+
+</FrameLayout>

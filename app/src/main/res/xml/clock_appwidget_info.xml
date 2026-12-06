@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.abdulw2840.customwidgets.widgets.clock.ClockConfigActivity"
+    android:description="@string/clock_widget_description"
+    android:initialLayout="@layout/clock_widget"
+    android:minHeight="96dp"
+    android:minResizeHeight="64dp"
+    android:minResizeWidth="140dp"
+    android:minWidth="180dp"
+    android:previewLayout="@layout/clock_widget"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="3"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

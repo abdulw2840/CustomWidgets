@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ringer_pill_bg">#FF18191D</color>
+    <color name="ringer_pill_stroke">#2EFFFFFF</color>
+    <color name="ringer_slot_bg">#FF222429</color>
+    <color name="ringer_slot_stroke">#24FFFFFF</color>
+    <color name="ringer_vibrate_fill">#FF424652</color>
+    <color name="ringer_inactive_icon">#AFCCD0D8</color>
+</resources>
