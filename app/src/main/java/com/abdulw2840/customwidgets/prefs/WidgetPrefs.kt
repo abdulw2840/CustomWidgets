@@ -217,6 +217,34 @@ object WidgetPrefs {
         prefs(context).edit().putBoolean("vitals_show_power", show).apply()
     }
 
+    fun isVitalsShowBattery(context: Context): Boolean =
+        prefs(context).getBoolean("vitals_show_battery", true)
+
+    fun isVitalsShowCpu(context: Context): Boolean =
+        prefs(context).getBoolean("vitals_show_cpu", true)
+
+    fun isVitalsShowRam(context: Context): Boolean =
+        prefs(context).getBoolean("vitals_show_ram", true)
+
+    fun isVitalsShowStorage(context: Context): Boolean =
+        prefs(context).getBoolean("vitals_show_storage", true)
+
+    fun setVitalsVisibleItems(
+        context: Context,
+        showBattery: Boolean,
+        showCpu: Boolean,
+        showRam: Boolean,
+        showStorage: Boolean,
+    ) {
+        val safeBattery = if (!showBattery && !showCpu && !showRam && !showStorage) true else showBattery
+        prefs(context).edit()
+            .putBoolean("vitals_show_battery", safeBattery)
+            .putBoolean("vitals_show_cpu", showCpu)
+            .putBoolean("vitals_show_ram", showRam)
+            .putBoolean("vitals_show_storage", showStorage)
+            .apply()
+    }
+
     fun getCachedCpuMaxMhz(context: Context): Int =
         prefs(context).getInt("vitals_cpu_max_mhz", 0)
 

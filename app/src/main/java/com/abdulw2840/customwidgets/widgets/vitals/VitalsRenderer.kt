@@ -74,7 +74,7 @@ object VitalsRenderer {
         val isMaterialYou = themeStyle == WidgetThemeStyle.MATERIAL_YOU && surface.palette != null
         val fahrenheit = WidgetPrefs.isVitalsFahrenheit(context)
         val showPower = WidgetPrefs.isVitalsShowPower(context)
-        val metrics = buildMetrics(snap, fahrenheit, showPower, themeStyle, surface)
+        val metrics = buildMetrics(context, snap, fahrenheit, showPower, themeStyle, surface)
 
         if (isPill) {
             renderPill(
@@ -146,10 +146,7 @@ object VitalsRenderer {
 
         drawOuterSurface(canvas, pillRect, pillH / 2f, isMaterialYou, surface, d, scratch)
 
-        val batt = metrics[0]
-        val cpu = metrics[1]
-        val ram = metrics[2]
-        val disk = metrics[3]
+        val primary = metrics[0]
 
         val slotPad = 4.5f * d
         val orbDiameter = (pillH - slotPad * 2f).coerceAtLeast(18f * d)
@@ -173,33 +170,45 @@ object VitalsRenderer {
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             p.textAlign = Paint.Align.CENTER
             p.color = surface.palette.onPrimary
-            p.textSize = (orbR * 0.56f).coerceAtLeast(8f * d)
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                primary.value,
+                p,
+                orbDiameter * 0.72f,
+                (orbR * 0.54f).coerceAtLeast(8f * d),
+                6.5f * d,
+            )
             val fm = p.fontMetrics
-            canvas.drawText(batt.value, orbCx, cy - (fm.ascent + fm.descent) / 2f, p)
+            canvas.drawText(primary.value, orbCx, cy - (fm.ascent + fm.descent) / 2f, p)
         } else {
             drawMiniProgressArc(
                 canvas = canvas,
                 cx = orbCx,
                 cy = cy,
                 radius = orbR - 2f * d,
-                fraction = batt.fraction * waveProgress.coerceIn(0f, 1.05f),
+                fraction = primary.fraction * waveProgress.coerceIn(0f, 1.05f),
                 strokeW = (orbR * 0.22f).coerceIn(2.2f * d, 4.2f * d),
-                activeColor = batt.accent,
-                trackColor = batt.trackBg,
+                activeColor = primary.accent,
+                trackColor = primary.trackBg,
                 scratch = scratch,
             )
             val p = scratch.textPaint
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             p.textAlign = Paint.Align.CENTER
             p.color = surface.primaryText
-            p.textSize = (orbR * 0.54f).coerceAtLeast(8f * d)
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                primary.value,
+                p,
+                orbDiameter * 0.70f,
+                (orbR * 0.52f).coerceAtLeast(8f * d),
+                6.5f * d,
+            )
             val fm = p.fontMetrics
-            canvas.drawText(batt.value, orbCx, cy - (fm.ascent + fm.descent) / 2f, p)
+            canvas.drawText(primary.value, orbCx, cy - (fm.ascent + fm.descent) / 2f, p)
         }
 
         if (haloProgress < 1f) {
             val alpha = ((1f - haloProgress) * 175).roundToInt().coerceIn(0, 255)
-            WidgetCanvasUtils.drawDotHalo(canvas, orbCx, cy, orbR + haloProgress * 3.2f * d, batt.accent, alpha, d, scratch = scratch)
+            WidgetCanvasUtils.drawDotHalo(canvas, orbCx, cy, orbR + haloProgress * 3.2f * d, primary.accent, alpha, d, scratch = scratch)
         }
 
         val p = scratch.textPaint
@@ -209,13 +218,12 @@ object VitalsRenderer {
             color = surface.secondaryText
         }
 
-        if (widePill) {
-            // Spacious 4-item inline layout for 4x1 pills
+        val rest = metrics.drop(1)
+        if (widePill && rest.isNotEmpty()) {
             val contentLeft = orbCx + orbR + 10f * d
             val contentRight = pillRect.right - 12f * d
-            val colW = ((contentRight - contentLeft) / 3f).coerceAtLeast(30f * d)
-            val items = listOf(cpu, ram, disk)
-            items.forEachIndexed { idx, item ->
+            val colW = ((contentRight - contentLeft) / rest.size).coerceAtLeast(30f * d)
+            rest.forEachIndexed { idx, item ->
                 val x = contentLeft + colW * idx + 4f * d
                 val maxW = (colW - 8f * d).coerceAtLeast(22f * d)
                 drawStackedLines(
@@ -234,13 +242,31 @@ object VitalsRenderer {
                     d = d,
                 )
             }
+        } else if (rest.isEmpty()) {
+            val textLeft = orbCx + orbR + 9f * d
+            val textMaxW = (pillRect.right - 12f * d - textLeft).coerceAtLeast(28f * d)
+            drawStackedLines(
+                canvas = canvas,
+                x = textLeft,
+                cy = cy,
+                maxW = textMaxW,
+                topText = "${primary.title} • ${primary.value}",
+                subText = primary.sub,
+                topSize = pillH * 0.22f,
+                subSize = pillH * 0.18f,
+                topColor = surface.primaryText,
+                subColor = surface.secondaryText,
+                topPaint = p,
+                subPaint = subPaint,
+                d = d,
+            )
         } else {
-            // 2x1 compact pill: Right capsule chip + middle 2 lines
-            val rightChipText = ram.value
+            val tail = rest.last()
+            val chipLabel = "${tail.title} ${tail.value}"
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-            p.textSize = pillH * 0.21f
-            val chipPadX = 8f * d
-            val chipW = (p.measureText("RAM $rightChipText") + chipPadX * 2f).coerceIn(36f * d, pillRect.width() * 0.34f)
+            p.textSize = pillH * 0.20f
+            val chipPadX = 7.5f * d
+            val chipW = (p.measureText(chipLabel) + chipPadX * 2f).coerceIn(36f * d, pillRect.width() * 0.36f)
             val chipH = pillH * 0.56f
             val chipRect = RectF(
                 pillRect.right - slotPad - 2f * d - chipW,
@@ -264,7 +290,7 @@ object VitalsRenderer {
             }
             val cFm = p.fontMetrics
             canvas.drawText(
-                WidgetCanvasUtils.fitTextWithEllipsis("RAM $rightChipText", p, chipW - 6f * d),
+                WidgetCanvasUtils.fitTextWithEllipsis(chipLabel, p, chipW - 6f * d),
                 chipRect.centerX(),
                 chipRect.centerY() - (cFm.ascent + cFm.descent) / 2f,
                 p,
@@ -272,13 +298,16 @@ object VitalsRenderer {
 
             val textLeft = orbCx + orbR + 7f * d
             val textMaxW = (chipRect.left - 6f * d - textLeft).coerceAtLeast(24f * d)
+            val midMetric = rest.first()
+            val topSummary = if (rest.size >= 2) "${midMetric.title} ${midMetric.value}" else primary.title
+            val subSummary = if (rest.size >= 2 && rest[0].sub.isNotEmpty()) rest[0].sub else primary.sub
             drawStackedLines(
                 canvas = canvas,
                 x = textLeft,
                 cy = cy,
                 maxW = textMaxW,
-                topText = "${cpu.value} • ${batt.sub}",
-                subText = "${disk.value} free",
+                topText = topSummary,
+                subText = subSummary,
                 topSize = pillH * 0.21f,
                 subSize = pillH * 0.175f,
                 topColor = surface.primaryText,
@@ -295,7 +324,7 @@ object VitalsRenderer {
                 cx = pillRect.right - 9f * d,
                 cy = pillRect.top + 8f * d,
                 size = 2.6f * d,
-                color = ColorUtils.setAlphaComponent(batt.accent, 200),
+                color = ColorUtils.setAlphaComponent(primary.accent, 200),
                 strokeW = 0.9f * d,
                 scratch = scratch,
             )
@@ -420,68 +449,97 @@ object VitalsRenderer {
         val bodyH = (bodyBottom - bodyTop).coerceAtLeast(48f * d)
         val aspect = bodyW / bodyH
 
-        when {
-            // Wide grid (e.g. 4x2, 5x2): 1 spacious horizontal row of 4 columns
-            aspect >= 1.50f -> {
-                val colW = (bodyW - tileGap * 3f) / 4f
-                for (i in 0..3) {
-                    val left = bodyLeft + (colW + tileGap) * i
-                    val tile = RectF(left, bodyTop, left + colW, bodyBottom)
-                    drawCompactBentoCell(
-                        canvas = canvas,
-                        tile = tile,
-                        cornerRadius = innerCorner,
-                        metric = metrics[i],
-                        waveProgress = waveProgress,
-                        isMaterialYou = isMaterialYou,
-                        surface = surface,
-                        d = d,
-                        scratch = scratch,
-                    )
+        when (metrics.size) {
+            1 -> {
+                val rect = RectF(bodyLeft, bodyTop, bodyRight, bodyBottom)
+                if (aspect >= 1.4f) {
+                    drawHorizontalMetricRow(canvas, rect, innerCorner, metrics[0], waveProgress, isMaterialYou, surface, d, scratch)
+                } else {
+                    drawCompactBentoCell(canvas, rect, innerCorner, metrics[0], waveProgress, isMaterialYou, surface, d, scratch)
                 }
             }
 
-            // Tall grid (e.g. 2x3, 2x4): 4 full-width stacked horizontal cards
-            aspect <= 0.72f -> {
-                val rowH = (bodyH - tileGap * 3f) / 4f
-                for (i in 0..3) {
-                    val top = bodyTop + (rowH + tileGap) * i
-                    val rowRect = RectF(bodyLeft, top, bodyRight, top + rowH)
-                    drawHorizontalMetricRow(
-                        canvas = canvas,
-                        row = rowRect,
-                        cornerRadius = innerCorner,
-                        metric = metrics[i],
-                        waveProgress = waveProgress,
-                        isMaterialYou = isMaterialYou,
-                        surface = surface,
-                        d = d,
-                        scratch = scratch,
-                    )
+            2 -> {
+                if (aspect <= 0.85f) {
+                    val rowH = (bodyH - tileGap) / 2f
+                    for (i in 0..1) {
+                        val top = bodyTop + (rowH + tileGap) * i
+                        val rect = RectF(bodyLeft, top, bodyRight, top + rowH)
+                        drawHorizontalMetricRow(canvas, rect, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
+                } else {
+                    val colW = (bodyW - tileGap) / 2f
+                    for (i in 0..1) {
+                        val left = bodyLeft + (colW + tileGap) * i
+                        val rect = RectF(left, bodyTop, left + colW, bodyBottom)
+                        drawCompactBentoCell(canvas, rect, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
                 }
             }
 
-            // Balanced Square grid (2x2, 3x3): 2x2 Quad Bento Cards
-            else -> {
-                val colW = (bodyW - tileGap) / 2f
-                val rowH = (bodyH - tileGap) / 2f
-                for (i in 0..3) {
-                    val col = i % 2
-                    val row = i / 2
-                    val left = bodyLeft + (colW + tileGap) * col
-                    val top = bodyTop + (rowH + tileGap) * row
-                    val tile = RectF(left, top, left + colW, top + rowH)
-                    drawCompactBentoCell(
-                        canvas = canvas,
-                        tile = tile,
-                        cornerRadius = innerCorner,
-                        metric = metrics[i],
-                        waveProgress = waveProgress,
-                        isMaterialYou = isMaterialYou,
-                        surface = surface,
-                        d = d,
-                        scratch = scratch,
-                    )
+            3 -> when {
+                aspect >= 1.48f -> {
+                    val colW = (bodyW - tileGap * 2f) / 3f
+                    for (i in 0..2) {
+                        val left = bodyLeft + (colW + tileGap) * i
+                        val rect = RectF(left, bodyTop, left + colW, bodyBottom)
+                        drawCompactBentoCell(canvas, rect, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
+                }
+
+                aspect <= 0.74f -> {
+                    val rowH = (bodyH - tileGap * 2f) / 3f
+                    for (i in 0..2) {
+                        val top = bodyTop + (rowH + tileGap) * i
+                        val rect = RectF(bodyLeft, top, bodyRight, top + rowH)
+                        drawHorizontalMetricRow(canvas, rect, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
+                }
+
+                else -> {
+                    // 2 top bento cards + 1 full-width horizontal dock row on bottom
+                    val topRowH = (bodyH - tileGap) * 0.56f
+                    val colW = (bodyW - tileGap) / 2f
+                    for (i in 0..1) {
+                        val left = bodyLeft + (colW + tileGap) * i
+                        val rect = RectF(left, bodyTop, left + colW, bodyTop + topRowH)
+                        drawCompactBentoCell(canvas, rect, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
+                    val dockRect = RectF(bodyLeft, bodyTop + topRowH + tileGap, bodyRight, bodyBottom)
+                    drawHorizontalMetricRow(canvas, dockRect, innerCorner, metrics[2], waveProgress, isMaterialYou, surface, d, scratch)
+                }
+            }
+
+            else -> when {
+                aspect >= 1.50f -> {
+                    val colW = (bodyW - tileGap * 3f) / 4f
+                    for (i in 0..3) {
+                        val left = bodyLeft + (colW + tileGap) * i
+                        val tile = RectF(left, bodyTop, left + colW, bodyBottom)
+                        drawCompactBentoCell(canvas, tile, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
+                }
+
+                aspect <= 0.72f -> {
+                    val rowH = (bodyH - tileGap * 3f) / 4f
+                    for (i in 0..3) {
+                        val top = bodyTop + (rowH + tileGap) * i
+                        val rowRect = RectF(bodyLeft, top, bodyRight, top + rowH)
+                        drawHorizontalMetricRow(canvas, rowRect, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
+                }
+
+                else -> {
+                    val colW = (bodyW - tileGap) / 2f
+                    val rowH = (bodyH - tileGap) / 2f
+                    for (i in 0..3) {
+                        val col = i % 2
+                        val row = i / 2
+                        val left = bodyLeft + (colW + tileGap) * col
+                        val top = bodyTop + (rowH + tileGap) * row
+                        val tile = RectF(left, top, left + colW, top + rowH)
+                        drawCompactBentoCell(canvas, tile, innerCorner, metrics[i], waveProgress, isMaterialYou, surface, d, scratch)
+                    }
                 }
             }
         }
@@ -868,6 +926,7 @@ object VitalsRenderer {
     }
 
     private fun buildMetrics(
+        context: Context,
         snap: VitalsController.VitalsSnapshot,
         fahrenheit: Boolean,
         showPower: Boolean,
@@ -932,56 +991,75 @@ object VitalsRenderer {
             else -> Color.rgb(56, 162, 206)
         }
 
-        return listOf(
-            InfoMetric(
-                title = if (snap.isCharging) "Charging" else "Battery",
-                value = "${snap.batteryPct}%",
-                sub = battSub,
-                fraction = snap.batteryPct / 100f,
-                icon = WidgetCanvasUtils.PATH_BOLT,
-                accent = battAccent,
-                cardBg = pal?.primaryContainer ?: defaultBg,
-                cardFg = pal?.onPrimaryContainer ?: surface.primaryText,
-                cardSub = if (pal != null) ColorUtils.setAlphaComponent(pal.onPrimaryContainer, 200) else surface.secondaryText,
-                trackBg = if (pal != null) ColorUtils.setAlphaComponent(pal.onPrimaryContainer, 45) else defaultTrack,
-            ),
-            InfoMetric(
-                title = cpuTitle,
-                value = cpuValue,
-                sub = cpuSub,
-                fraction = cpuFrac,
-                icon = if (snap.cpuMaxMhz > 0) WidgetCanvasUtils.PATH_CPU_CHIP else WidgetCanvasUtils.PATH_THERMOSTAT,
-                accent = cpuAccent,
-                cardBg = pal?.secondaryContainer ?: defaultBg,
-                cardFg = pal?.onSecondaryContainer ?: surface.primaryText,
-                cardSub = if (pal != null) ColorUtils.setAlphaComponent(pal.onSecondaryContainer, 200) else surface.secondaryText,
-                trackBg = if (pal != null) ColorUtils.setAlphaComponent(pal.onSecondaryContainer, 45) else defaultTrack,
-            ),
-            InfoMetric(
-                title = "Memory",
-                value = "${snap.ramUsedPct}%",
-                sub = "${formatGb(snap.ramFreeBytes)} free",
-                fraction = snap.ramUsedPct / 100f,
-                icon = WidgetCanvasUtils.PATH_CPU_CHIP,
-                accent = ramAccent,
-                cardBg = pal?.tertiaryContainer ?: defaultBg,
-                cardFg = pal?.onTertiaryContainer ?: surface.primaryText,
-                cardSub = if (pal != null) ColorUtils.setAlphaComponent(pal.onTertiaryContainer, 200) else surface.secondaryText,
-                trackBg = if (pal != null) ColorUtils.setAlphaComponent(pal.onTertiaryContainer, 45) else defaultTrack,
-            ),
-            InfoMetric(
-                title = "Storage",
-                value = formatGb(snap.storageFreeBytes),
-                sub = "${snap.storageUsedPct}% used",
-                fraction = snap.storageUsedPct / 100f,
-                icon = WidgetCanvasUtils.PATH_STORAGE,
-                accent = diskAccent,
-                cardBg = defaultBg,
-                cardFg = surface.primaryText,
-                cardSub = surface.secondaryText,
-                trackBg = defaultTrack,
-            ),
+        val batteryMetric = InfoMetric(
+            title = if (snap.isCharging) "Charging" else "Battery",
+            value = "${snap.batteryPct}%",
+            sub = battSub,
+            fraction = snap.batteryPct / 100f,
+            icon = WidgetCanvasUtils.PATH_BOLT,
+            accent = battAccent,
+            cardBg = pal?.primaryContainer ?: defaultBg,
+            cardFg = pal?.onPrimaryContainer ?: surface.primaryText,
+            cardSub = if (pal != null) ColorUtils.setAlphaComponent(pal.onPrimaryContainer, 200) else surface.secondaryText,
+            trackBg = if (pal != null) ColorUtils.setAlphaComponent(pal.onPrimaryContainer, 45) else defaultTrack,
         )
+
+        val list = ArrayList<InfoMetric>(4)
+        if (WidgetPrefs.isVitalsShowBattery(context)) {
+            list.add(batteryMetric)
+        }
+        if (WidgetPrefs.isVitalsShowCpu(context)) {
+            list.add(
+                InfoMetric(
+                    title = cpuTitle,
+                    value = cpuValue,
+                    sub = cpuSub,
+                    fraction = cpuFrac,
+                    icon = if (snap.cpuMaxMhz > 0) WidgetCanvasUtils.PATH_CPU_CHIP else WidgetCanvasUtils.PATH_THERMOSTAT,
+                    accent = cpuAccent,
+                    cardBg = pal?.secondaryContainer ?: defaultBg,
+                    cardFg = pal?.onSecondaryContainer ?: surface.primaryText,
+                    cardSub = if (pal != null) ColorUtils.setAlphaComponent(pal.onSecondaryContainer, 200) else surface.secondaryText,
+                    trackBg = if (pal != null) ColorUtils.setAlphaComponent(pal.onSecondaryContainer, 45) else defaultTrack,
+                ),
+            )
+        }
+        if (WidgetPrefs.isVitalsShowRam(context)) {
+            list.add(
+                InfoMetric(
+                    title = "Memory",
+                    value = "${snap.ramUsedPct}%",
+                    sub = "${formatGb(snap.ramFreeBytes)} free",
+                    fraction = snap.ramUsedPct / 100f,
+                    icon = WidgetCanvasUtils.PATH_CPU_CHIP,
+                    accent = ramAccent,
+                    cardBg = pal?.tertiaryContainer ?: defaultBg,
+                    cardFg = pal?.onTertiaryContainer ?: surface.primaryText,
+                    cardSub = if (pal != null) ColorUtils.setAlphaComponent(pal.onTertiaryContainer, 200) else surface.secondaryText,
+                    trackBg = if (pal != null) ColorUtils.setAlphaComponent(pal.onTertiaryContainer, 45) else defaultTrack,
+                ),
+            )
+        }
+        if (WidgetPrefs.isVitalsShowStorage(context)) {
+            list.add(
+                InfoMetric(
+                    title = "Storage",
+                    value = formatGb(snap.storageFreeBytes),
+                    sub = "${snap.storageUsedPct}% used",
+                    fraction = snap.storageUsedPct / 100f,
+                    icon = WidgetCanvasUtils.PATH_STORAGE,
+                    accent = diskAccent,
+                    cardBg = defaultBg,
+                    cardFg = surface.primaryText,
+                    cardSub = surface.secondaryText,
+                    trackBg = defaultTrack,
+                ),
+            )
+        }
+        if (list.isEmpty()) {
+            list.add(batteryMetric)
+        }
+        return list
     }
 
     private fun formatGb(bytes: Long): String {
