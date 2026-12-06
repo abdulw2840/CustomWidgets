@@ -2,13 +2,18 @@
 <resources>
     <string name="app_name">CustomWidgets</string>
 
-    <!-- Nothing OS Ringer Mode Widget -->
+    <!-- Ringer Mode Switcher Widgets -->
     <string name="ringer_mode_widget_label">Ringer mode</string>
-    <string name="ringer_mode_widget_description">Nothing-style 3-segment switcher for Silent, Vibrate, and Sound</string>
+    <string name="ringer_mode_widget_description">Quickly switch between Silent, Vibrate, and Sound</string>
+    <string name="ringer_mode_monochrome_widget_label">Ringer mode (Monochrome)</string>
+    <string name="ringer_mode_monochrome_widget_description">Monochrome Silent, Vibrate, and Sound pill widget</string>
+    <string name="ringer_mode_material_you_widget_label">Ringer mode (Material You)</string>
+    <string name="ringer_mode_material_you_widget_description">Material You dynamic Silent, Vibrate, and Sound pill widget</string>
     <string name="ringer_mode_silent">Silent</string>
     <string name="ringer_mode_vibrate">Vibrate</string>
     <string name="ringer_mode_sound">Sound</string>
-    <string name="ringer_mode_dnd_permission_needed">Grant root or Allow Do Not Disturb access to set Silent without DND</string>
+    <string name="ringer_mode_dnd_permission_needed">Allow notification policy access or grant root to set Silent mode without Do Not Disturb</string>
+
     <string name="ringer_config_title">Ringer Mode Widget</string>
     <string name="ringer_config_theme">Appearance</string>
     <string name="ringer_theme_auto">Follow system</string>
@@ -20,21 +25,27 @@
     <string name="ringer_root_unavailable">Not granted yet (will prompt on Silent tap or use DND access)</string>
     <string name="ringer_grant_dnd">Open DND policy access</string>
 
-    <!-- Google Sans Clock Widget -->
-    <string name="clock_widget_label">Google Sans Clock</string>
-    <string name="clock_widget_description">Clean Google Sans Flex clock and date widget</string>
-    <string name="clock_config_title">Google Sans Clock</string>
-    <string name="clock_config_show_date">Show date</string>
-    <string name="clock_config_show_shadow">Text drop shadow</string>
-    <string name="clock_config_dark_text">Use dark text (for bright wallpapers)</string>
+    <!-- Dynamic Weather Pill & Square Forecast Widgets -->
+    <string name="weather_widget_label">Weather</string>
+    <string name="weather_widget_description">Dynamic animated weather icon, temperature, and condition</string>
+    <string name="weather_monochrome_widget_label">Weather (Monochrome)</string>
+    <string name="weather_monochrome_widget_description">Monochrome dynamic weather pill with condition</string>
+    <string name="weather_material_you_widget_label">Weather (Material You)</string>
+    <string name="weather_material_you_widget_description">Material You dynamic weather pill with tap-to-refresh</string>
+    <string name="weather_square_widget_label">Weather forecast</string>
+    <string name="weather_square_widget_description">Square weather card with location, condition, and multi-day forecast</string>
+    <string name="weather_square_monochrome_widget_label">Weather forecast (Monochrome)</string>
+    <string name="weather_square_monochrome_widget_description">Monochrome square weather card with forecast and tap-to-refresh</string>
+    <string name="weather_square_material_you_widget_label">Weather forecast (Material You)</string>
+    <string name="weather_square_material_you_widget_description">Material You square weather card with location and forecast</string>
+    <string name="weather_widget_tap_to_set">Set city</string>
+    <string name="weather_widget_tap_to_set_city">Tap to choose city</string>
+    <string name="weather_widget_updating">Updating…</string>
+    <string name="weather_widget_updated">Weather updated</string>
+    <string name="weather_widget_refresh_failed">Unable to refresh weather</string>
 
-    <!-- At a Glance Weather Widget -->
-    <string name="weather_widget_label">At a Glance Weather</string>
-    <string name="weather_widget_description">Date and live Open-Meteo weather in Google Sans Flex</string>
-    <string name="weather_tap_to_set">Tap to set city</string>
-    <string name="weather_refreshing">Updating weather…</string>
-    <string name="weather_config_title">At a Glance Weather</string>
-    <string name="weather_city_hint">City name (e.g. Mumbai, London)</string>
+    <string name="weather_config_title">Weather Settings</string>
+    <string name="weather_city_hint">City name (e.g. Bengaluru, Mumbai)</string>
     <string name="weather_unit_label">Temperature unit</string>
     <string name="weather_unit_celsius">Celsius (°C)</string>
     <string name="weather_unit_fahrenheit">Fahrenheit (°F)</string>
@@ -43,8 +54,14 @@
     <string name="weather_interval_30">Every 30 min</string>
     <string name="weather_interval_60">Every 1 hour</string>
     <string name="weather_interval_180">Every 3 hours</string>
-    <string name="weather_dark_text">Use dark text (for bright wallpapers)</string>
     <string name="weather_refresh_now">Refresh now</string>
+
+    <!-- Google Sans Clock Widget -->
+    <string name="clock_widget_label">Google Sans Clock</string>
+    <string name="clock_widget_description">Clean Google Sans Flex clock and date widget</string>
+    <string name="clock_config_title">Google Sans Clock</string>
+    <string name="clock_config_show_date">Show date</string>
+    <string name="clock_config_dark_text">Use dark text (for bright wallpapers)</string>
 
     <!-- Common -->
     <string name="save_and_apply">Save</string>

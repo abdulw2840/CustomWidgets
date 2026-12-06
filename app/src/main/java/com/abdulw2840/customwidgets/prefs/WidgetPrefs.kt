@@ -3,7 +3,7 @@ package com.abdulw2840.customwidgets.prefs
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Lightweight per-widget and global preferences backed by SharedPreferences. */
+/** Lightweight preferences backed by SharedPreferences across all CustomWidgets providers. */
 object WidgetPrefs {
 
     private const val PREFS_NAME = "custom_widgets_prefs"
@@ -15,7 +15,7 @@ object WidgetPrefs {
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    // --- Ringer Mode Widget ---
+    // --- Ringer Mode Widgets ---
 
     fun getRingerTheme(context: Context): Int =
         prefs(context).getInt("ringer_theme_mode", THEME_AUTO)
@@ -40,13 +40,6 @@ object WidgetPrefs {
         prefs(context).edit().putBoolean("clock_show_date", show).apply()
     }
 
-    fun isClockShowShadow(context: Context): Boolean =
-        prefs(context).getBoolean("clock_show_shadow", true)
-
-    fun setClockShowShadow(context: Context, show: Boolean) {
-        prefs(context).edit().putBoolean("clock_show_shadow", show).apply()
-    }
-
     fun isClockDarkText(context: Context): Boolean =
         prefs(context).getBoolean("clock_dark_text", false)
 
@@ -54,7 +47,7 @@ object WidgetPrefs {
         prefs(context).edit().putBoolean("clock_dark_text", dark).apply()
     }
 
-    // --- At a Glance Weather Widget ---
+    // --- Dynamic Weather Pill & Square Forecast Widgets ---
 
     fun getWeatherCity(context: Context): String =
         prefs(context).getString("weather_city", "")?.trim().orEmpty()
@@ -77,37 +70,60 @@ object WidgetPrefs {
         prefs(context).edit().putInt("weather_refresh_minutes", minutes).apply()
     }
 
-    fun isWeatherDarkText(context: Context): Boolean =
-        prefs(context).getBoolean("weather_dark_text", false)
-
-    fun setWeatherDarkText(context: Context, dark: Boolean) {
-        prefs(context).edit().putBoolean("weather_dark_text", dark).apply()
-    }
-
-    fun getCachedWeatherTemp(context: Context): String =
+    fun getCachedTemp(context: Context): String =
         prefs(context).getString("weather_cached_temp", "").orEmpty()
 
-    fun getCachedWeatherDesc(context: Context): String =
-        prefs(context).getString("weather_cached_desc", "").orEmpty()
+    fun getCachedCondition(context: Context): String =
+        prefs(context).getString("weather_cached_condition", "").orEmpty()
 
-    fun getCachedWeatherCode(context: Context): Int =
+    fun getCachedResolvedCity(context: Context): String =
+        prefs(context).getString("weather_cached_resolved_city", "").orEmpty()
+
+    fun getCachedCode(context: Context): Int =
         prefs(context).getInt("weather_cached_code", 0)
 
-    fun getCachedWeatherIsDay(context: Context): Boolean =
+    fun getCachedIsDay(context: Context): Boolean =
         prefs(context).getBoolean("weather_cached_is_day", true)
+
+    fun getCachedHighTemp(context: Context): String =
+        prefs(context).getString("weather_cached_high", "").orEmpty()
+
+    fun getCachedLowTemp(context: Context): String =
+        prefs(context).getString("weather_cached_low", "").orEmpty()
+
+    fun getCachedFeelsLike(context: Context): String =
+        prefs(context).getString("weather_cached_feels_like", "").orEmpty()
+
+    fun getCachedHumidity(context: Context): String =
+        prefs(context).getString("weather_cached_humidity", "").orEmpty()
+
+    fun getCachedForecast(context: Context): String =
+        prefs(context).getString("weather_cached_forecast", "").orEmpty()
 
     fun saveCachedWeather(
         context: Context,
         temp: String,
-        desc: String,
+        condition: String,
+        resolvedCity: String,
         code: Int,
         isDay: Boolean,
+        highTemp: String,
+        lowTemp: String,
+        feelsLike: String,
+        humidity: String,
+        forecastEncoded: String,
     ) {
         prefs(context).edit()
             .putString("weather_cached_temp", temp)
-            .putString("weather_cached_desc", desc)
+            .putString("weather_cached_condition", condition)
+            .putString("weather_cached_resolved_city", resolvedCity)
             .putInt("weather_cached_code", code)
             .putBoolean("weather_cached_is_day", isDay)
+            .putString("weather_cached_high", highTemp)
+            .putString("weather_cached_low", lowTemp)
+            .putString("weather_cached_feels_like", feelsLike)
+            .putString("weather_cached_humidity", humidity)
+            .putString("weather_cached_forecast", forecastEncoded)
             .apply()
     }
 }

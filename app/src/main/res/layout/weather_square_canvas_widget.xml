@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/weather_canvas_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/weather_canvas_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/weather_square_widget_label"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/btn_weather_city"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:contentDescription="@string/weather_config_title"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/btn_weather_refresh_top"
+                android:layout_width="52dp"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:contentDescription="@string/weather_refresh_now"
+                android:focusable="true" />
+
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/btn_weather_body"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:contentDescription="@string/weather_refresh_now"
+            android:focusable="true" />
+
+    </LinearLayout>
+
+</FrameLayout>

@@ -14,7 +14,6 @@
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>
-        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
 
     <!-- Deliberately no MAIN/LAUNCHER activity so the app does not appear in the app drawer. -->
@@ -27,7 +26,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CustomWidgets">
 
-        <!-- Nothing OS Ringer Mode Pill Widget -->
+        <!-- 1. Ringer Mode (Color) -->
         <receiver
             android:name=".widgets.ringer.RingerModeWidgetProvider"
             android:exported="true"
@@ -38,6 +37,32 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/ringer_mode_appwidget_info" />
+        </receiver>
+
+        <!-- 2. Ringer Mode (Monochrome) -->
+        <receiver
+            android:name=".widgets.ringer.RingerModeMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/ringer_mode_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ringer_mode_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 3. Ringer Mode (Material You) -->
+        <receiver
+            android:name=".widgets.ringer.RingerModeMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/ringer_mode_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ringer_mode_material_you_appwidget_info" />
         </receiver>
 
         <receiver
@@ -53,7 +78,94 @@
             </intent-filter>
         </activity>
 
-        <!-- Google Sans Clock Widget -->
+        <!-- 4. Weather Pill (Color) -->
+        <receiver
+            android:name=".widgets.weather.WeatherPillWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_appwidget_info" />
+        </receiver>
+
+        <!-- 5. Weather Pill (Monochrome) -->
+        <receiver
+            android:name=".widgets.weather.WeatherPillMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 6. Weather Pill (Material You) -->
+        <receiver
+            android:name=".widgets.weather.WeatherPillMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_material_you_appwidget_info" />
+        </receiver>
+
+        <!-- 7. Weather Forecast Square (Color) -->
+        <receiver
+            android:name=".widgets.weather.WeatherSquareWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_square_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_appwidget_info" />
+        </receiver>
+
+        <!-- 8. Weather Forecast Square (Monochrome) -->
+        <receiver
+            android:name=".widgets.weather.WeatherSquareMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_square_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 9. Weather Forecast Square (Material You) -->
+        <receiver
+            android:name=".widgets.weather.WeatherSquareMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_square_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_material_you_appwidget_info" />
+        </receiver>
+
+        <activity
+            android:name=".widgets.weather.WeatherConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- 10. Google Sans Clock -->
         <receiver
             android:name=".widgets.clock.ClockWidgetProvider"
             android:exported="true"
@@ -68,28 +180,6 @@
 
         <activity
             android:name=".widgets.clock.ClockConfigActivity"
-            android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <!-- At a Glance Weather Widget -->
-        <receiver
-            android:name=".widgets.weather.WeatherGlanceWidgetProvider"
-            android:exported="true"
-            android:label="@string/weather_widget_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/weather_glance_appwidget_info" />
-        </receiver>
-
-        <activity
-            android:name=".widgets.weather.WeatherConfigActivity"
             android:exported="true"
             android:theme="@style/Theme.CustomWidgets.Dialog">
             <intent-filter>

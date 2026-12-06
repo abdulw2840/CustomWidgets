@@ -6,14 +6,17 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.RemoteViews
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.sync.WidgetSyncJobService
+import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
+import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
 
-/** Nothing OS Ringer Mode Pill AppWidgetProvider. */
-class RingerModeWidgetProvider : AppWidgetProvider() {
+/** Base AppWidgetProvider for Color, Monochrome, and Material You Nothing Ringer Mode pills. */
+abstract class BaseRingerModeWidgetProvider(
+    private val themeStyle: WidgetThemeStyle,
+) : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
@@ -34,7 +37,10 @@ class RingerModeWidgetProvider : AppWidgetProvider() {
         val index = RingerModeController.getCurrentIndex(context)
         appWidgetIds.forEach { id ->
             val options = appWidgetManager.getAppWidgetOptions(id)
-            appWidgetManager.updateAppWidget(id, buildRemoteViews(context, id, options, index))
+            appWidgetManager.updateAppWidget(
+                id,
+                buildRemoteViews(context, id, themeStyle, options, index),
+            )
         }
     }
 
@@ -48,7 +54,7 @@ class RingerModeWidgetProvider : AppWidgetProvider() {
         val index = RingerModeController.getCurrentIndex(context)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, newOptions, index),
+            buildRemoteViews(context, appWidgetId, themeStyle, newOptions, index),
         )
     }
 
@@ -57,28 +63,53 @@ class RingerModeWidgetProvider : AppWidgetProvider() {
         const val ACTION_SET_VIBRATE = "com.abdulw2840.customwidgets.action.RINGER_VIBRATE"
         const val ACTION_SET_SOUND = "com.abdulw2840.customwidgets.action.RINGER_SOUND"
 
-        fun updateAll(context: Context, overrideIndex: Int? = null) {
+        private val ALL_PROVIDERS = listOf(
+            RingerModeWidgetProvider::class.java to WidgetThemeStyle.COLOR,
+            RingerModeMonochromeWidgetProvider::class.java to WidgetThemeStyle.MONOCHROME,
+            RingerModeMaterialYouWidgetProvider::class.java to WidgetThemeStyle.MATERIAL_YOU,
+        )
+
+        fun hasAnyActiveWidgets(context: Context): Boolean {
             val app = context.applicationContext
-            val manager = AppWidgetManager.getInstance(app) ?: return
-            val ids = manager.getAppWidgetIds(
-                ComponentName(app, RingerModeWidgetProvider::class.java),
-            )
-            if (ids.isEmpty()) return
-            val index = overrideIndex ?: RingerModeController.getCurrentIndex(app)
-            ids.forEach { id ->
-                val options = manager.getAppWidgetOptions(id)
-                manager.updateAppWidget(id, buildRemoteViews(app, id, options, index))
+            val manager = AppWidgetManager.getInstance(app) ?: return false
+            return ALL_PROVIDERS.any { (cls, _) ->
+                manager.getAppWidgetIds(ComponentName(app, cls)).isNotEmpty()
             }
         }
 
-        fun buildRemoteViews(
+        fun updateAllActive(context: Context, overrideIndex: Int? = null) {
+            val app = context.applicationContext
+            val manager = AppWidgetManager.getInstance(app) ?: return
+            val index = overrideIndex ?: RingerModeController.getCurrentIndex(app)
+            ALL_PROVIDERS.forEach { (cls, style) ->
+                val ids = manager.getAppWidgetIds(ComponentName(app, cls))
+                ids.forEach { id ->
+                    val options = manager.getAppWidgetOptions(id)
+                    manager.updateAppWidget(id, buildRemoteViews(app, id, style, options, index))
+                }
+            }
+        }
+
+        private fun buildRemoteViews(
             context: Context,
             widgetId: Int,
+            themeStyle: WidgetThemeStyle,
             options: Bundle?,
             activeIndex: Int,
         ): RemoteViews {
-            val (boxWidthDp, boxHeightDp) = resolveWidgetBoxDp(context, options)
-            val rendered = RingerModePillRenderer.render(context, activeIndex, boxWidthDp, boxHeightDp)
+            val (boxWidthDp, boxHeightDp) = WidgetSizeUtils.resolveBoxDp(
+                context = context,
+                options = options,
+                defaultWidthDp = 156f,
+                defaultHeightDp = 58f,
+            )
+            val rendered = RingerModePillRenderer.render(
+                context = context,
+                themeStyle = themeStyle,
+                activeIndex = activeIndex,
+                boxWidthDp = boxWidthDp,
+                boxHeightDp = boxHeightDp,
+            )
 
             val views = RemoteViews(context.packageName, R.layout.ringer_mode_widget)
             views.setImageViewBitmap(R.id.ringer_pill_canvas, rendered.bitmap)
@@ -105,19 +136,6 @@ class RingerModeWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        private fun resolveWidgetBoxDp(context: Context, options: Bundle?): Pair<Float, Float> {
-            val isLandscape = context.resources.configuration.orientation ==
-                Configuration.ORIENTATION_LANDSCAPE
-            val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
-            val maxW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
-            val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
-            val maxH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-
-            val widthDp = (if (isLandscape && maxW > 0) maxW else minW).takeIf { it > 0 } ?: 196
-            val heightDp = (if (isLandscape && minH > 0) minH else maxH).takeIf { it > 0 } ?: 64
-            return widthDp.toFloat() to heightDp.toFloat()
-        }
-
         private fun clickIntent(
             context: Context,
             action: String,
@@ -135,3 +153,11 @@ class RingerModeWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+class RingerModeWidgetProvider : BaseRingerModeWidgetProvider(WidgetThemeStyle.COLOR)
+
+class RingerModeMonochromeWidgetProvider :
+    BaseRingerModeWidgetProvider(WidgetThemeStyle.MONOCHROME)
+
+class RingerModeMaterialYouWidgetProvider :
+    BaseRingerModeWidgetProvider(WidgetThemeStyle.MATERIAL_YOU)

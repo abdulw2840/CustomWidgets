@@ -6,4 +6,15 @@
     <color name="ringer_slot_stroke">#24FFFFFF</color>
     <color name="ringer_vibrate_fill">#FF424652</color>
     <color name="ringer_inactive_icon">#AFCCD0D8</color>
+
+    <!-- Material You dark widget preview fallback tokens -->
+    <color name="widget_you_surface">#FF1A1C1E</color>
+    <color name="widget_you_surface_variant">#FF2C2F34</color>
+    <color name="widget_you_primary">#FF9CD67D</color>
+    <color name="widget_you_on_primary">#FF123800</color>
+    <color name="widget_you_primary_container">#FF205107</color>
+    <color name="widget_you_on_primary_container">#FFB8F397</color>
+    <color name="widget_you_on_surface">#FFE3E2E6</color>
+    <color name="widget_you_on_surface_variant">#FFC4C6D0</color>
+    <color name="widget_you_outline">#FF43474E</color>
 </resources>

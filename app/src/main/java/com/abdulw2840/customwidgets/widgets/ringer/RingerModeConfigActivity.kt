@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
 import com.abdulw2840.customwidgets.root.RootRingerManager
+import com.abdulw2840.customwidgets.widgets.weather.WeatherWidgetUpdater
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.CoroutineScope
@@ -71,7 +72,8 @@ class RingerModeConfigActivity : AppCompatActivity() {
             WidgetPrefs.setRingerTheme(this, mode)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
 
-            RingerModeWidgetProvider.updateAll(this)
+            BaseRingerModeWidgetProvider.updateAllActive(this)
+            WeatherWidgetUpdater.renderAllCached(this)
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(
                     RESULT_OK,

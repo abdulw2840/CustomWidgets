@@ -8,4 +8,15 @@
     <color name="ringer_inactive_icon">#AA4A505A</color>
     <color name="ringer_active_silent">#FFD71921</color>
     <color name="ringer_active_sound">#FF2E9E5B</color>
+
+    <!-- Material You widget preview fallback tokens (API 26-30; overridden by system Monet on API 31+) -->
+    <color name="widget_you_surface">#FFF3F3F5</color>
+    <color name="widget_you_surface_variant">#FFE5E6EA</color>
+    <color name="widget_you_primary">#FF386A20</color>
+    <color name="widget_you_on_primary">#FFFFFFFF</color>
+    <color name="widget_you_primary_container">#FFB8F397</color>
+    <color name="widget_you_on_primary_container">#FF072100</color>
+    <color name="widget_you_on_surface">#FF1A1C1E</color>
+    <color name="widget_you_on_surface_variant">#FF43474E</color>
+    <color name="widget_you_outline">#FFC4C6D0</color>
 </resources>

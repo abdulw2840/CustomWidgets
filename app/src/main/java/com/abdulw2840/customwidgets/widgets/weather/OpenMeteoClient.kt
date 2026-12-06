@@ -1,6 +1,5 @@
 package com.abdulw2840.customwidgets.widgets.weather
 
-import com.abdulw2840.customwidgets.R
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -9,14 +8,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Open-Meteo geocoding + forecast client matching Lawnchair-Root's WeatherProvider. */
+/** Open-Meteo geocoding + current + 4-day daily forecast client. */
 object OpenMeteoClient {
 
     data class WeatherResult(
         val tempText: String,
-        val descText: String,
+        val conditionLabel: String,
+        val resolvedCity: String,
         val code: Int,
         val isDay: Boolean,
+        val highTemp: String,
+        val lowTemp: String,
+        val feelsLike: String,
+        val humidity: String,
+        val forecastEncoded: String,
     )
 
     suspend fun fetchWeather(city: String, useFahrenheit: Boolean): WeatherResult? =
@@ -32,23 +37,63 @@ object OpenMeteoClient {
                 val first = results.getJSONObject(0)
                 val lat = first.getDouble("latitude")
                 val lon = first.getDouble("longitude")
-                val resolvedName = first.optString("name", city.trim())
+                val resolvedName = first.optString("name", city.trim()).ifBlank { city.trim() }
 
                 val unitParam = if (useFahrenheit) "&temperature_unit=fahrenheit" else ""
                 val weatherJson = httpGet(
-                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day$unitParam&timezone=auto",
+                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=4$unitParam&timezone=auto",
                 )
-                val current = JSONObject(weatherJson).getJSONObject("current")
+                val root = JSONObject(weatherJson)
+                val current = root.getJSONObject("current")
                 val temp = current.getDouble("temperature_2m").roundToInt()
                 val code = current.optInt("weather_code", 0)
                 val isDay = current.optInt("is_day", 1) == 1
-                val unitSymbol = if (useFahrenheit) "°F" else "°C"
+                val feelsLikeVal = current.optDouble("apparent_temperature", temp.toDouble()).roundToInt()
+                val humidityVal = current.optInt("relative_humidity_2m", -1)
+                val condition = WeatherFormatter.wmoToConditionLabel(code, isDay)
+                val unitSuffix = if (useFahrenheit) "°F" else "°C"
+
+                val daily = root.optJSONObject("daily")
+                val forecastList = ArrayList<WeatherFormatter.ForecastDay>(4)
+                var todayHigh = ""
+                var todayLow = ""
+                if (daily != null) {
+                    val times = daily.optJSONArray("time")
+                    val codes = daily.optJSONArray("weather_code")
+                    val maxTemps = daily.optJSONArray("temperature_2m_max")
+                    val minTemps = daily.optJSONArray("temperature_2m_min")
+                    val count = times?.length() ?: 0
+                    for (i in 0 until count.coerceAtMost(4)) {
+                        val maxStr = "${maxTemps?.optDouble(i)?.roundToInt() ?: temp}°"
+                        val minStr = "${minTemps?.optDouble(i)?.roundToInt() ?: temp}°"
+                        if (i == 0) {
+                            todayHigh = maxStr
+                            todayLow = minStr
+                        }
+                        val label = WeatherFormatter.formatDayLabel(times?.optString(i).orEmpty(), i)
+                        val dayCode = codes?.optInt(i, code) ?: code
+                        forecastList.add(
+                            WeatherFormatter.ForecastDay(
+                                dayLabel = label,
+                                wmoCode = dayCode,
+                                highTemp = maxStr,
+                                lowTemp = minStr,
+                            ),
+                        )
+                    }
+                }
 
                 WeatherResult(
-                    tempText = "$temp$unitSymbol",
-                    descText = "$resolvedName • ${wmoToLabel(code)}",
+                    tempText = "$temp$unitSuffix",
+                    conditionLabel = condition,
+                    resolvedCity = resolvedName,
                     code = code,
                     isDay = isDay,
+                    highTemp = todayHigh,
+                    lowTemp = todayLow,
+                    feelsLike = "$feelsLikeVal°",
+                    humidity = if (humidityVal >= 0) "$humidityVal%" else "",
+                    forecastEncoded = WeatherFormatter.encodeForecast(forecastList),
                 )
             }.getOrNull()
         }
@@ -64,33 +109,5 @@ object OpenMeteoClient {
         } finally {
             conn.disconnect()
         }
-    }
-
-    fun wmoToLabel(code: Int): String = when (code) {
-        0 -> "Clear"
-        1, 2 -> "Partly Cloudy"
-        3 -> "Overcast"
-        45, 48 -> "Fog"
-        51, 53, 55, 56, 57 -> "Drizzle"
-        61, 63, 65, 66, 67 -> "Rain"
-        71, 73, 75, 77 -> "Snow"
-        80, 81, 82 -> "Showers"
-        85, 86 -> "Snow Showers"
-        95, 96, 99 -> "Thunderstorm"
-        else -> "Fair"
-    }
-
-    fun wmoToIconRes(code: Int, isDay: Boolean): Int = when (code) {
-        0 -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
-        1, 2 -> if (isDay) {
-            R.drawable.ic_weather_partly_cloudy
-        } else {
-            R.drawable.ic_weather_partly_cloudy_night
-        }
-        3, 45, 48 -> R.drawable.ic_weather_cloud
-        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> R.drawable.ic_weather_rain
-        71, 73, 75, 77, 85, 86 -> R.drawable.ic_weather_snow
-        95, 96, 99 -> R.drawable.ic_weather_storm
-        else -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
     }
 }

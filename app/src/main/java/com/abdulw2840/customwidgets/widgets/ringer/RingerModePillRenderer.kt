@@ -1,7 +1,6 @@
 package com.abdulw2840.customwidgets.widgets.ringer
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,21 +8,21 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
-import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.widgets.WidgetMaterialYouPalette
+import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
+import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Renders the Nothing OS-style 3-segment Ringer Mode pill widget onto an ARGB_8888 Bitmap
- * using the exact Canvas geometry, palette, strokes, and custom vector glyph paths from
- * Lawnchair-Root's RingerModePillView.
+ * Renders the Nothing OS / Material You 3-segment Ringer Mode pill widget onto an ARGB_8888
+ * Bitmap matching Lawnchair experimental's RingerModePillView across Color, Monochrome, and
+ * Material You variants.
  */
 object RingerModePillRenderer {
 
     data class RenderedPill(
         val bitmap: Bitmap,
-        val boxWidthPx: Int,
-        val boxHeightPx: Int,
         val pillLeftPx: Int,
         val pillTopPx: Int,
         val pillRightPadPx: Int,
@@ -32,20 +31,15 @@ object RingerModePillRenderer {
 
     fun render(
         context: Context,
+        themeStyle: WidgetThemeStyle,
         activeIndex: Int,
         boxWidthDp: Float,
         boxHeightDp: Float,
     ): RenderedPill {
-        val density = context.resources.displayMetrics.density.coerceIn(1f, 4f)
-        val safeW = (boxWidthDp.coerceAtLeast(110f) * density).roundToInt()
-        val safeH = (boxHeightDp.coerceAtLeast(44f) * density).roundToInt()
-
-        // Cap bitmap scale cleanly so Binder RemoteViews transfers remain fast and under limits.
-        val maxDimPx = 1200
-        val scaleDown = min(1f, min(maxDimPx.toFloat() / safeW, maxDimPx.toFloat() / safeH))
-        val bmpW = (safeW * scaleDown).roundToInt().coerceAtLeast(64)
-        val bmpH = (safeH * scaleDown).roundToInt().coerceAtLeast(32)
-        val d = density * scaleDown
+        val bounds = WidgetSizeUtils.computeCanvasBounds(context, boxWidthDp, boxHeightDp)
+        val bmpW = bounds.widthPx
+        val bmpH = bounds.heightPx
+        val d = bounds.density
 
         val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -64,21 +58,30 @@ object RingerModePillRenderer {
         val glyphBounds = RectF()
         val bellPath = Path()
 
-        val isDark = when (WidgetPrefs.getRingerTheme(context)) {
-            WidgetPrefs.THEME_LIGHT -> false
-            WidgetPrefs.THEME_DARK -> true
-            else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
+        val isDark = WidgetMaterialYouPalette.isNightMode(context)
+        val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
+            WidgetMaterialYouPalette.resolve(context, isDark)
+        } else {
+            null
         }
 
         val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = if (isDark) Color.rgb(24, 25, 29) else Color.rgb(244, 245, 247)
+            color = when {
+                palette != null -> palette.surface
+                isDark -> Color.rgb(24, 25, 29)
+                else -> Color.rgb(244, 245, 247)
+            }
         }
         val pillStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1f * d
-            color = if (isDark) Color.argb(46, 255, 255, 255) else Color.argb(30, 0, 0, 0)
+            color = when {
+                palette != null ->
+                    ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
+                isDark -> Color.argb(46, 255, 255, 255)
+                else -> Color.argb(30, 0, 0, 0)
+            }
         }
 
         val cornerRadius = pillHeight / 2f
@@ -94,12 +97,20 @@ object RingerModePillRenderer {
 
         val slotFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = if (isDark) Color.rgb(34, 36, 41) else Color.rgb(233, 235, 239)
+            color = when {
+                palette != null -> palette.surfaceVariant
+                isDark -> Color.rgb(34, 36, 41)
+                else -> Color.rgb(233, 235, 239)
+            }
         }
         val slotRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1f * d
-            color = if (isDark) Color.argb(36, 255, 255, 255) else Color.argb(24, 0, 0, 0)
+            color = when {
+                palette != null -> ColorUtils.setAlphaComponent(palette.outline, 72)
+                isDark -> Color.argb(36, 255, 255, 255)
+                else -> Color.argb(24, 0, 0, 0)
+            }
         }
 
         for (i in 0..2) {
@@ -112,17 +123,8 @@ object RingerModePillRenderer {
         val thumbCx = centersStart + step * clampedIndex
         val puckRadius = circleRadius - 1f * d
 
-        val thumbAccent = when (clampedIndex) {
-            RingerModeController.INDEX_SILENT -> Color.rgb(215, 25, 33)
-            RingerModeController.INDEX_VIBRATE -> Color.rgb(79, 86, 102)
-            else -> Color.rgb(46, 158, 91)
-        }
-        val puckFill = when (clampedIndex) {
-            RingerModeController.INDEX_SILENT -> Color.rgb(215, 25, 33)
-            RingerModeController.INDEX_VIBRATE ->
-                if (isDark) Color.rgb(66, 70, 82) else Color.rgb(34, 37, 44)
-            else -> Color.rgb(46, 158, 91)
-        }
+        val thumbAccent = accentColorForIndex(clampedIndex, themeStyle, isDark, palette)
+        val puckFill = puckFillColorForIndex(clampedIndex, themeStyle, isDark, palette)
 
         val activePuckPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -136,11 +138,21 @@ object RingerModePillRenderer {
         canvas.drawCircle(thumbCx, pillRect.centerY(), puckRadius, activePuckPaint)
         canvas.drawCircle(thumbCx, pillRect.centerY(), puckRadius, activeRingPaint)
 
-        val inactiveColor = if (isDark) {
-            Color.argb(175, 204, 208, 216)
-        } else {
-            Color.argb(170, 74, 80, 90)
+        val inactiveColor = when {
+            palette != null -> ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 210)
+            isDark -> Color.argb(175, 204, 208, 216)
+            else -> Color.argb(170, 74, 80, 90)
         }
+        val activeGlyphColor = when {
+            palette != null -> when (clampedIndex) {
+                RingerModeController.INDEX_SILENT -> palette.onTertiary
+                RingerModeController.INDEX_VIBRATE -> palette.onSecondary
+                else -> palette.onPrimary
+            }
+            themeStyle == WidgetThemeStyle.MONOCHROME && isDark -> Color.rgb(20, 22, 26)
+            else -> Color.WHITE
+        }
+
         val glyphRadius = circleRadius * 0.45f
         val iconFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val iconStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -152,19 +164,18 @@ object RingerModePillRenderer {
         for (i in 0..2) {
             val cx = centersStart + step * i
             val cy = pillRect.centerY()
-            val tint = if (i == clampedIndex) Color.WHITE else inactiveColor
+            val tint = if (i == clampedIndex) activeGlyphColor else inactiveColor
             when (i) {
                 RingerModeController.INDEX_SILENT ->
                     drawSilentIcon(canvas, cx, cy, glyphRadius, tint, d, iconFillPaint, iconStrokePaint, bellPath)
                 RingerModeController.INDEX_VIBRATE ->
                     drawVibrateIcon(canvas, cx, cy, glyphRadius, tint, d, iconFillPaint, iconStrokePaint, glyphBounds)
                 else ->
-                    drawSoundIcon(canvas, cx, cy, glyphRadius, tint, d, iconFillPaint, iconStrokePaint, bellPath, glyphBounds)
+                    drawSoundIcon(canvas, cx, cy, glyphRadius, tint, d, iconFillPaint, bellPath)
             }
         }
 
-        // Report unscaled widget padding around the pill so RemoteViews touch zones match 1:1.
-        val invScale = 1f / scaleDown
+        val invScale = 1f / bounds.scaleDown
         val leftPad = (pillRect.left * invScale).roundToInt().coerceAtLeast(0)
         val topPad = (pillRect.top * invScale).roundToInt().coerceAtLeast(0)
         val rightPad = ((bmpW - pillRect.right) * invScale).roundToInt().coerceAtLeast(0)
@@ -172,13 +183,54 @@ object RingerModePillRenderer {
 
         return RenderedPill(
             bitmap = bitmap,
-            boxWidthPx = safeW,
-            boxHeightPx = safeH,
             pillLeftPx = leftPad,
             pillTopPx = topPad,
             pillRightPadPx = rightPad,
             pillBottomPadPx = bottomPad,
         )
+    }
+
+    private fun accentColorForIndex(
+        index: Int,
+        themeStyle: WidgetThemeStyle,
+        isDark: Boolean,
+        palette: WidgetMaterialYouPalette?,
+    ): Int {
+        if (themeStyle == WidgetThemeStyle.MONOCHROME) {
+            return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+        }
+        if (palette != null) {
+            return when (index) {
+                RingerModeController.INDEX_SILENT -> palette.tertiary
+                RingerModeController.INDEX_VIBRATE -> palette.secondary
+                else -> palette.primary
+            }
+        }
+        return when (index) {
+            RingerModeController.INDEX_SILENT -> Color.rgb(215, 25, 33)
+            RingerModeController.INDEX_VIBRATE -> Color.rgb(79, 86, 102)
+            else -> Color.rgb(46, 158, 91)
+        }
+    }
+
+    private fun puckFillColorForIndex(
+        index: Int,
+        themeStyle: WidgetThemeStyle,
+        isDark: Boolean,
+        palette: WidgetMaterialYouPalette?,
+    ): Int {
+        if (themeStyle == WidgetThemeStyle.MONOCHROME) {
+            return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+        }
+        if (palette != null) {
+            return accentColorForIndex(index, themeStyle, isDark, palette)
+        }
+        return when (index) {
+            RingerModeController.INDEX_SILENT -> Color.rgb(215, 25, 33)
+            RingerModeController.INDEX_VIBRATE ->
+                if (isDark) Color.rgb(66, 70, 82) else Color.rgb(34, 37, 44)
+            else -> Color.rgb(46, 158, 91)
+        }
     }
 
     private fun drawSilentIcon(
@@ -239,21 +291,10 @@ object RingerModePillRenderer {
         color: Int,
         d: Float,
         fillPaint: Paint,
-        strokePaint: Paint,
         bellPath: Path,
-        bounds: RectF,
     ) {
-        drawBellSilhouette(canvas, cx - r * 0.1f, cy, r * 0.88f, color, d, fillPaint, bellPath)
-        strokePaint.color = ColorUtils.setAlphaComponent(color, 255)
-        strokePaint.strokeWidth = 1.65f * d
-
-        val arcCenterX = cx + r * 0.32f
-        val r1 = r * 0.42f
-        val r2 = r * 0.74f
-        bounds.set(arcCenterX - r1, cy - r1, arcCenterX + r1, cy + r1)
-        canvas.drawArc(bounds, -42f, 84f, false, strokePaint)
-        bounds.set(arcCenterX - r2, cy - r2, arcCenterX + r2, cy + r2)
-        canvas.drawArc(bounds, -44f, 88f, false, strokePaint)
+        // Upright centered sound bell matching commit b6d8a69 in Lawnchair experimental.
+        drawBellSilhouette(canvas, cx, cy, r * 0.96f, color, d, fillPaint, bellPath)
     }
 
     private fun drawBellSilhouette(

@@ -1,24 +1,30 @@
 # CustomWidgets
 
-Standalone widget-only Android app (no app drawer launcher icon) extracting and improving all custom home screen widgets built in `Lawnchair-Root` so they work on Pixel Launcher and any other Android launcher.
+Standalone widget-only Android app (no app drawer launcher icon) extracting and improving all custom home screen widgets built across `Lawnchair-Root` and `experimental` so they work natively on Pixel Launcher and any other Android launcher.
 
-## Included Widgets
+## Included Widgets (10 Total)
 
-1. **Ringer mode** (`Nothing OS` 3-segment capsule: Silent | Vibrate | Sound)
-   - Pixel-for-pixel Canvas renderer matching `RingerModePillView` in both Light and Dark mode (`Follow system`, `Light`, or `Dark` via Widget Settings).
-   - Responsive resizing with aligned per-segment touch zones and tactile haptic feedback on tap.
-   - Instant optimistic update + UID-0 `RootRingerService` (`libsu` + `IAudioService.setRingerModeInternal`) so **Silent** never enables Do Not Disturb (`zen_mode`), with non-root Notification Policy fallback.
-   - Live background sync via `AudioManager.RINGER_MODE_CHANGED_ACTION` + notification-free `JobScheduler` content URI triggers when Volume buttons or Quick Settings change ringer mode.
+### Ringer Mode Pills (2×1)
+1. **Ringer mode** — Classic Nothing OS Color (Red / Dark / Green)
+2. **Ringer mode (Monochrome)** — High-contrast Light / Dark monochrome
+3. **Ringer mode (Material You)** — Dynamic Android Monet (`system_accent1/2/3`, `system_neutral1/2`)
 
-2. **Google Sans Clock**
-   - `Google Sans Flex` variable clock & date typography ported from `Lawnchair-Root`.
-   - Configurable date visibility and light/dark wallpaper text color via Widget Settings.
+### Weather Pills (2×1)
+4. **Weather** — Classic Color dynamic glyph + temperature + condition
+5. **Weather (Monochrome)** — Light / Dark monochrome pill
+6. **Weather (Material You)** — Dynamic Monet pill
 
-3. **At a Glance Weather**
-   - `Google Sans Flex` date + live Open-Meteo current weather and WMO icons.
-   - Configurable city, °C/°F unit, auto-refresh interval, and wallpaper text color via Widget Settings (or tapping `"Tap to set city"`).
+### Weather Forecast Cards (2×2+)
+7. **Weather forecast** — Atmospheric sky-gradient card with city header, refresh button, hero glyph, H/L/humidity, and 3–4 day forecast tray
+8. **Weather forecast (Monochrome)** — Clean Light / Dark monochrome card
+9. **Weather forecast (Material You)** — Dynamic Monet card
 
-## How to Use
-- Install the APK. It intentionally has **no App Drawer launcher icon**.
-- Long-press your home screen -> **Widgets** -> **CustomWidgets** -> place any widget.
-- Reconfigure any placed widget via your launcher's **Widget settings** (gear icon / reconfigure).
+### Clock (3×2)
+10. **Google Sans Clock** — `Google Sans Flex` time and date widget opening Alarms
+
+## Highlights & Improvements
+- **No App Drawer icon**: Hidden from the app drawer, appears only under **Widgets -> CustomWidgets**.
+- **Exact Canvas look**: High-DPI Canvas renderers (`RingerModePillRenderer`, `WeatherPillRenderer`, `WeatherSquareRenderer`, `WeatherCanvasRenderer`) preserve exact proportions, typography, curves, crescent moons, upright sound bells, and Monet palettes.
+- **Root Silent without DND**: `RootRingerService` (`libsu` UID-0 IPC) calls `setRingerModeInternal` so Silent never turns on Do Not Disturb, with Notification Policy fallback.
+- **Live Sync & Haptics**: Volume button / Quick Settings ringer changes sync via `RINGER_MODE_CHANGED` + notification-free `JobScheduler` triggers, plus tactile tap haptics and instant optimistic redraw.
+- **Launcher Widget Settings**: Configure city, °C/°F unit, auto-refresh interval, theme override, haptics, and clock display options right from your launcher's widget settings.
