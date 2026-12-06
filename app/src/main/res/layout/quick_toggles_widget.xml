@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/toggles_canvas_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:id="@+id/toggles_touch_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/btn_toggle_torch"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/ringer_segment_ripple"
+            android:clickable="true"
+            android:contentDescription="@string/toggles_torch_desc"
+            android:focusable="true" />
+
+        <FrameLayout
+            android:id="@+id/btn_toggle_rotate"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/ringer_segment_ripple"
+            android:clickable="true"
+            android:contentDescription="@string/toggles_rotate_desc"
+            android:focusable="true" />
+
+        <FrameLayout
+            android:id="@+id/btn_toggle_caffeine"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/ringer_segment_ripple"
+            android:clickable="true"
+            android:contentDescription="@string/toggles_caffeine_desc"
+            android:focusable="true" />
+
+    </LinearLayout>
+
+</FrameLayout>

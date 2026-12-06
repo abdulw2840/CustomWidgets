@@ -9,6 +9,9 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -164,6 +167,10 @@
                 android:resource="@xml/weather_square_material_you_appwidget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widgets.weather.WeatherActionReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".widgets.weather.WeatherConfigActivity"
             android:exported="true"
@@ -240,6 +247,162 @@
 
         <activity
             android:name=".widgets.boost.BoostConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- 14. System Vitals (Color) -->
+        <receiver
+            android:name=".widgets.vitals.VitalsWidgetProvider"
+            android:exported="true"
+            android:label="@string/vitals_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vitals_appwidget_info" />
+        </receiver>
+
+        <!-- 15. System Vitals (Monochrome) -->
+        <receiver
+            android:name=".widgets.vitals.VitalsMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/vitals_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vitals_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 16. System Vitals (Material You) -->
+        <receiver
+            android:name=".widgets.vitals.VitalsMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/vitals_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vitals_material_you_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.vitals.VitalsActionReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".widgets.vitals.VitalsConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- 17. Quick Toggles (Color) -->
+        <receiver
+            android:name=".widgets.toggles.QuickTogglesWidgetProvider"
+            android:exported="true"
+            android:label="@string/toggles_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_toggles_appwidget_info" />
+        </receiver>
+
+        <!-- 18. Quick Toggles (Monochrome) -->
+        <receiver
+            android:name=".widgets.toggles.QuickTogglesMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/toggles_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_toggles_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 19. Quick Toggles (Material You) -->
+        <receiver
+            android:name=".widgets.toggles.QuickTogglesMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/toggles_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_toggles_material_you_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.toggles.QuickTogglesActionReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".widgets.toggles.QuickTogglesConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- 20. Focus Timer (Color) -->
+        <receiver
+            android:name=".widgets.focus.FocusTimerWidgetProvider"
+            android:exported="true"
+            android:label="@string/focus_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_timer_appwidget_info" />
+        </receiver>
+
+        <!-- 21. Focus Timer (Monochrome) -->
+        <receiver
+            android:name=".widgets.focus.FocusTimerMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/focus_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_timer_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 22. Focus Timer (Material You) -->
+        <receiver
+            android:name=".widgets.focus.FocusTimerMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/focus_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_timer_material_you_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.focus.FocusTimerActionReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".widgets.focus.FocusConfigActivity"
             android:exported="true"
             android:theme="@style/Theme.CustomWidgets.Dialog">
             <intent-filter>

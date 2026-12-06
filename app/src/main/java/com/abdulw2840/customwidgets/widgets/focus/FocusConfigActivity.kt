@@ -1,0 +1,87 @@
+package com.abdulw2840.customwidgets.widgets.focus
+
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import android.widget.RadioGroup
+import androidx.appcompat.app.AppCompatActivity
+import com.abdulw2840.customwidgets.R
+import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.widgets.WidgetRenderExecutor
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
+
+/** Configuration screen for Focus Timer (preset duration, Circle vs Auto shape, theme, haptics). */
+class FocusConfigActivity : AppCompatActivity() {
+
+    private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setResult(RESULT_CANCELED)
+        appWidgetId = intent?.extras?.getInt(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID,
+        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        setContentView(R.layout.activity_focus_config)
+
+        val rgShape = findViewById<RadioGroup>(R.id.rg_focus_shape)
+        rgShape.check(
+            if (WidgetPrefs.getFocusShape(this, appWidgetId) == WidgetPrefs.SHAPE_CIRCLE) {
+                R.id.rb_focus_circle
+            } else {
+                R.id.rb_focus_auto
+            },
+        )
+
+        val rgPreset = findViewById<RadioGroup>(R.id.rg_focus_preset)
+        when (WidgetPrefs.getFocusPresetMinutes(this)) {
+            5 -> rgPreset.check(R.id.rb_focus_5)
+            15 -> rgPreset.check(R.id.rb_focus_15)
+            else -> rgPreset.check(R.id.rb_focus_25)
+        }
+
+        val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_focus_haptics)
+        switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
+
+        findViewById<MaterialButton>(R.id.btn_focus_save).setOnClickListener {
+            val shape = if (rgShape.checkedRadioButtonId == R.id.rb_focus_circle) {
+                WidgetPrefs.SHAPE_CIRCLE
+            } else {
+                WidgetPrefs.SHAPE_AUTO
+            }
+            WidgetPrefs.setFocusShape(this, shape, appWidgetId)
+
+            val minutes = when (rgPreset.checkedRadioButtonId) {
+                R.id.rb_focus_5 -> 5
+                R.id.rb_focus_15 -> 15
+                else -> 25
+            }
+            val oldMinutes = WidgetPrefs.getFocusPresetMinutes(this)
+            WidgetPrefs.setFocusPresetMinutes(this, minutes)
+            if (minutes != oldMinutes || !WidgetPrefs.isFocusRunning(this)) {
+                FocusTimerController.cancelCompletionAlarm(this)
+                WidgetPrefs.saveFocusState(
+                    this,
+                    running = false,
+                    endElapsedMs = 0L,
+                    remainingMs = minutes * 60_000L,
+                    isBreakPhase = minutes == 5,
+                )
+            }
+            WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+
+            WidgetRenderExecutor.launchRender {
+                BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)
+            }
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                setResult(
+                    RESULT_OK,
+                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                )
+            }
+            finish()
+        }
+    }
+}

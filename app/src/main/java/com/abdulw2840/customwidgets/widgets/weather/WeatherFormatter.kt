@@ -1,6 +1,7 @@
 package com.abdulw2840.customwidgets.widgets.weather
 
-import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Weather condition labels and compact multi-day forecast serialization. */
@@ -12,6 +13,8 @@ object WeatherFormatter {
         val highTemp: String,
         val lowTemp: String,
     )
+
+    private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
     fun wmoToConditionLabel(code: Int, isDay: Boolean): String = when (code) {
         0 -> if (isDay) "Sunny" else "Clear"
@@ -36,9 +39,8 @@ object WeatherFormatter {
     fun formatDayLabel(isoDate: String, index: Int): String {
         if (index == 0) return "Today"
         return runCatching {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val date = parser.parse(isoDate) ?: return@runCatching isoDate
-            SimpleDateFormat("EEE", Locale.getDefault()).format(date)
+            val date = LocalDate.parse(isoDate, isoDateFormatter)
+            DateTimeFormatter.ofPattern("EEE", Locale.getDefault()).format(date)
         }.getOrDefault(isoDate.takeLast(2))
     }
 

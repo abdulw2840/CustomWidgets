@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Shared sizing & density helper for Canvas-rendered RemoteViews bitmaps. */
 object WidgetSizeUtils {
@@ -37,18 +38,31 @@ object WidgetSizeUtils {
         return wDp to hDp
     }
 
+    /**
+     * Computes scaled bitmap bounds bounded by both [maxDimPx] and [maxPixels].
+     * Keeping total pixels capped prevents oversized Binder/Ashmem allocations on 1:1
+     * Square and Circle widgets while maintaining sharp edges on wide pills.
+     */
     fun computeCanvasBounds(
         context: Context,
         boxWidthDp: Float,
         boxHeightDp: Float,
         minWidthDp: Float = 110f,
         minHeightDp: Float = 44f,
-        maxDimPx: Int = 1200,
+        maxDimPx: Int = 960,
+        maxPixels: Int = if (maxDimPx <= 800) 175_000 else 360_000,
     ): CanvasBounds {
         val rawDensity = context.resources.displayMetrics.density.coerceIn(1f, 4f)
-        val safeW = (boxWidthDp.coerceAtLeast(minWidthDp) * rawDensity).roundToInt()
-        val safeH = (boxHeightDp.coerceAtLeast(minHeightDp) * rawDensity).roundToInt()
-        val scaleDown = min(1f, min(maxDimPx.toFloat() / safeW, maxDimPx.toFloat() / safeH))
+        val safeW = (boxWidthDp.coerceAtLeast(minWidthDp) * rawDensity).roundToInt().coerceAtLeast(64)
+        val safeH = (boxHeightDp.coerceAtLeast(minHeightDp) * rawDensity).roundToInt().coerceAtLeast(32)
+        val dimScale = min(1f, min(maxDimPx.toFloat() / safeW, maxDimPx.toFloat() / safeH))
+        val totalPixels = safeW.toLong() * safeH.toLong()
+        val areaScale = if (totalPixels > maxPixels && maxPixels > 0) {
+            sqrt(maxPixels.toFloat() / totalPixels.toFloat())
+        } else {
+            1f
+        }
+        val scaleDown = min(dimScale, areaScale)
         val bmpW = (safeW * scaleDown).roundToInt().coerceAtLeast(64)
         val bmpH = (safeH * scaleDown).roundToInt().coerceAtLeast(32)
         return CanvasBounds(

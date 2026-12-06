@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.coroutineScope
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
 import com.abdulw2840.customwidgets.sync.WidgetSyncJobService
@@ -13,15 +14,13 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Configuration dialog reachable via Launcher Widget Settings or tapping "Set city". */
 class WeatherConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private val uiJob = Job()
-    private val uiScope = CoroutineScope(uiJob + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,9 +84,9 @@ class WeatherConfigActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btn_refresh_weather).setOnClickListener {
             persistInputs()
             Toast.makeText(this, R.string.weather_widget_updating, Toast.LENGTH_SHORT).show()
-            uiScope.launch {
+            lifecycle.coroutineScope.launch {
                 WeatherWidgetUpdater.refreshAll(
-                    context = this@WeatherConfigActivity,
+                    context = applicationContext,
                     forceFetch = true,
                     showToastFeedback = true,
                 )
@@ -96,21 +95,17 @@ class WeatherConfigActivity : AppCompatActivity() {
 
         findViewById<MaterialButton>(R.id.btn_save_weather).setOnClickListener {
             persistInputs()
-            uiScope.launch {
-                WeatherWidgetUpdater.refreshAll(this@WeatherConfigActivity, forceFetch = true)
-                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    setResult(
-                        RESULT_OK,
-                        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                    )
-                }
-                finish()
+            val app = applicationContext
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+                WeatherWidgetUpdater.refreshAll(app, forceFetch = true)
             }
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                setResult(
+                    RESULT_OK,
+                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                )
+            }
+            finish()
         }
-    }
-
-    override fun onDestroy() {
-        uiJob.cancel()
-        super.onDestroy()
     }
 }

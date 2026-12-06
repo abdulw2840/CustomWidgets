@@ -4,17 +4,16 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
+import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetMaterialYouPalette
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -42,7 +41,7 @@ object RingerModePillRenderer {
         thumbPos: Float = activeIndex.toFloat(),
         thumbScale: Float = 1f,
         iconAnimProgress: Float = 1f,
-        maxDimPx: Int = 1100,
+        maxDimPx: Int = 960,
     ): RenderedPill {
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -56,50 +55,25 @@ object RingerModePillRenderer {
 
         val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        val scratch = WidgetCanvasUtils.scratch()
 
-        val w = bmpW.toFloat()
-        val h = bmpH.toFloat()
-        val padH = 3f * d
-        val maxPillHeight = min(h - 4f * d, 58f * d)
-        val maxPillWidth = (w - padH * 2f).coerceAtLeast(32f * d)
-        val pillHeight = min(maxPillHeight, maxPillWidth / 2.65f).coerceAtLeast(30f * d)
-        val pillWidth = min(maxPillWidth, pillHeight * 3.22f).coerceAtLeast(pillHeight * 2.55f)
-        val left = (w - pillWidth) / 2f
-        val top = (h - pillHeight) / 2f
+        val pillRect = WidgetCanvasUtils.computePillRect(
+            w = bmpW.toFloat(),
+            h = bmpH.toFloat(),
+            d = d,
+            padH = 3f * d,
+            maxPillHDp = 58f,
+            maxWidthRatio = 3.22f,
+            minWidthRatio = 2.55f,
+            outRect = scratch.rectA,
+        )
+        val pillHeight = pillRect.height()
 
-        val pillRect = RectF(left, top, left + pillWidth, top + pillHeight)
-        val glyphBounds = RectF()
-        val bellPath = Path()
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val isDark = surface.isDark
+        val palette = surface.palette
 
-        val isDark = WidgetMaterialYouPalette.isNightMode(context)
-        val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
-            WidgetMaterialYouPalette.resolve(context, isDark)
-        } else {
-            null
-        }
-
-        val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = when {
-                palette != null -> palette.surface
-                isDark -> Color.rgb(24, 25, 29)
-                else -> Color.rgb(244, 245, 247)
-            }
-        }
-        val pillStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * d
-            color = when {
-                palette != null ->
-                    ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
-                isDark -> Color.argb(46, 255, 255, 255)
-                else -> Color.argb(30, 0, 0, 0)
-            }
-        }
-
-        val cornerRadius = pillHeight / 2f
-        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillBgPaint)
-        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillStrokePaint)
+        WidgetCanvasUtils.drawRoundedSurface(canvas, pillRect, pillHeight / 2f, surface, d, scratch)
 
         val slotPadding = 4.5f * d
         val circleDiameter = (pillHeight - slotPadding * 2f).coerceAtLeast(16f * d)
@@ -107,29 +81,24 @@ object RingerModePillRenderer {
         val centersStart = pillRect.left + slotPadding + circleRadius
         val centersEnd = pillRect.right - slotPadding - circleRadius
         val step = (centersEnd - centersStart) / 2f
+        val cy = pillRect.centerY()
 
-        val slotFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = when {
-                palette != null -> palette.surfaceVariant
-                isDark -> Color.rgb(34, 36, 41)
-                else -> Color.rgb(233, 235, 239)
-            }
-        }
-        val slotRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * d
-            color = when {
-                palette != null -> ColorUtils.setAlphaComponent(palette.outline, 72)
-                isDark -> Color.argb(36, 255, 255, 255)
-                else -> Color.argb(24, 0, 0, 0)
-            }
+        val slotFillPaint = scratch.fillPaint
+        slotFillPaint.shader = null
+        slotFillPaint.color = surface.surfaceVariant
+        val slotRingPaint = scratch.strokePaint
+        slotRingPaint.pathEffect = null
+        slotRingPaint.strokeWidth = 1f * d
+        slotRingPaint.color = when {
+            palette != null -> ColorUtils.setAlphaComponent(palette.outline, 72)
+            isDark -> Color.argb(36, 255, 255, 255)
+            else -> Color.argb(24, 0, 0, 0)
         }
 
         for (i in 0..2) {
             val cx = centersStart + step * i
-            canvas.drawCircle(cx, pillRect.centerY(), circleRadius - 1f * d, slotFillPaint)
-            canvas.drawCircle(cx, pillRect.centerY(), circleRadius - 1f * d, slotRingPaint)
+            canvas.drawCircle(cx, cy, circleRadius - 1f * d, slotFillPaint)
+            canvas.drawCircle(cx, cy, circleRadius - 1f * d, slotRingPaint)
         }
 
         val clampedPos = thumbPos.coerceIn(0f, 2f)
@@ -138,30 +107,24 @@ object RingerModePillRenderer {
         val puckRadius = (circleRadius - 1f * d) * thumbScale
         val puckFill = interpolatedPuckFillColor(clampedPos, themeStyle, isDark, palette)
 
-        val activePuckPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = puckFill
-        }
-        val activeRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.0f * d
-            color = thumbAccent
-        }
-        canvas.drawCircle(thumbCx, pillRect.centerY(), puckRadius, activePuckPaint)
-        canvas.drawCircle(thumbCx, pillRect.centerY(), puckRadius, activeRingPaint)
+        slotFillPaint.color = puckFill
+        canvas.drawCircle(thumbCx, cy, puckRadius, slotFillPaint)
+        slotRingPaint.strokeWidth = 2.0f * d
+        slotRingPaint.color = thumbAccent
+        canvas.drawCircle(thumbCx, cy, puckRadius, slotRingPaint)
 
-        // Signature Nothing dot-matrix expanding pulse halo during transitions
         if (iconAnimProgress < 1f) {
             val haloAlpha = ((1f - iconAnimProgress) * 190).roundToInt().coerceIn(0, 255)
-            val dotHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeCap = Paint.Cap.ROUND
-                color = ColorUtils.setAlphaComponent(thumbAccent, haloAlpha)
-                strokeWidth = 1.6f * d
-                pathEffect = DashPathEffect(floatArrayOf(2f * d, 3.2f * d), 0f)
-            }
-            val haloRadius = puckRadius + iconAnimProgress * 3.8f * d
-            canvas.drawCircle(thumbCx, pillRect.centerY(), haloRadius, dotHaloPaint)
+            WidgetCanvasUtils.drawDotHalo(
+                canvas = canvas,
+                cx = thumbCx,
+                cy = cy,
+                radius = puckRadius + iconAnimProgress * 3.8f * d,
+                accentColor = thumbAccent,
+                alpha = haloAlpha,
+                density = d,
+                scratch = scratch,
+            )
         }
 
         val inactiveColor = when {
@@ -176,16 +139,13 @@ object RingerModePillRenderer {
         }
 
         val glyphRadius = circleRadius * 0.45f
-        val iconFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val iconStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
+        val iconFillPaint = scratch.fillPaint
+        val iconStrokePaint = scratch.strokePaint
+        val glyphBounds = scratch.rectB
+        val bellPath = scratch.path
 
         for (i in 0..2) {
             val cx = centersStart + step * i
-            val cy = pillRect.centerY()
             val closeness = (1f - abs(clampedPos - i)).coerceIn(0f, 1f)
             val tint = ColorUtils.blendARGB(inactiveColor, activeGlyphColor, closeness)
             val animT = if (i == activeIndex) iconAnimProgress else 1f
@@ -314,6 +274,7 @@ object RingerModePillRenderer {
 
         val slashProgress = animT.coerceIn(0f, 1f)
         if (slashProgress > 0f) {
+            strokePaint.pathEffect = null
             strokePaint.color = color
             strokePaint.strokeWidth = 2.0f * d
             val sx = cx - r * 0.78f
@@ -347,6 +308,7 @@ object RingerModePillRenderer {
         canvas.save()
         canvas.translate(shakeDx, 0f)
         bounds.set(cx - phoneW / 2f, cy - phoneH / 2f, cx + phoneW / 2f, cy + phoneH / 2f)
+        strokePaint.pathEffect = null
         strokePaint.color = color
         strokePaint.strokeWidth = 1.85f * d
         canvas.drawRoundRect(bounds, 2.2f * d, 2.2f * d, strokePaint)

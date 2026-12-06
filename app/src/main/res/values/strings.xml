@@ -40,6 +40,10 @@
     <string name="perm_boost_storage_cleaner">Open Storage Cleaner</string>
     <string name="perm_boost_basic_only">Use basic RAM trim only</string>
 
+    <string name="perm_toggles_title">Allow System Toggle Access</string>
+    <string name="perm_toggles_body">Flashlight works automatically without permissions.\n\nTo toggle Auto-Rotate and 30m Caffeine without Root, allow Modify System Settings (or grant Root in KernelSU/Magisk).</string>
+    <string name="perm_toggles_grant_write">Allow Modify System Settings</string>
+
     <!-- Boost & Clean Widgets -->
     <string name="boost_widget_label">Boost &amp; Clean</string>
     <string name="boost_widget_description">Clear app caches, free RAM, and boost performance (Color)</string>
@@ -99,6 +103,57 @@
     <string name="clock_config_title">Google Sans Clock</string>
     <string name="clock_config_show_date">Show date</string>
     <string name="clock_config_dark_text">Use dark text (for bright wallpapers)</string>
+
+    <!-- System Vitals Telemetry Widgets -->
+    <string name="vitals_widget_label">System Vitals</string>
+    <string name="vitals_widget_description">Live battery, thermal, CPU clock, RAM, and storage telemetry</string>
+    <string name="vitals_monochrome_widget_label">System Vitals (Monochrome)</string>
+    <string name="vitals_monochrome_widget_description">Monochrome dot-matrix hardware telemetry pill &amp; dashboard</string>
+    <string name="vitals_material_you_widget_label">System Vitals (Material You)</string>
+    <string name="vitals_material_you_widget_description">Material You live hardware telemetry pill &amp; dashboard</string>
+    <string name="vitals_config_title">System Vitals Settings</string>
+    <string name="vitals_config_show_power">Show charge wattage / current (mA)</string>
+    <string name="vitals_status_root">Telemetry: Root SoC thermal &amp; CPU clock enabled</string>
+    <string name="vitals_status_standard">Telemetry: Standard Battery, Thermal, RAM &amp; Storage (tap Verify Root for CPU clock)</string>
+
+    <!-- Quick Toggles Capsule Widgets -->
+    <string name="toggles_widget_label">Quick Toggles</string>
+    <string name="toggles_widget_description">1-tap Flashlight, Auto-Rotate, and 30m Caffeine capsule</string>
+    <string name="toggles_monochrome_widget_label">Quick Toggles (Monochrome)</string>
+    <string name="toggles_monochrome_widget_description">Monochrome Flashlight, Auto-Rotate, and Caffeine widget</string>
+    <string name="toggles_material_you_widget_label">Quick Toggles (Material You)</string>
+    <string name="toggles_material_you_widget_description">Material You Flashlight, Auto-Rotate, and Caffeine widget</string>
+    <string name="toggles_torch_desc">Toggle Flashlight</string>
+    <string name="toggles_rotate_desc">Toggle Auto-Rotate</string>
+    <string name="toggles_caffeine_desc">Toggle 30m Caffeine keep screen on</string>
+    <string name="toggles_torch_unavailable">Flashlight unavailable on this device</string>
+    <string name="toggles_rotate_on">Auto-Rotate enabled</string>
+    <string name="toggles_rotate_off">Screen rotation locked</string>
+    <string name="toggles_caffeine_on">Caffeine active (30m screen timeout)</string>
+    <string name="toggles_caffeine_off">Caffeine off • Standard timeout restored</string>
+    <string name="toggles_config_title">Quick Toggles Settings</string>
+    <string name="toggles_status_root">Backend: Root (Torch + Rotate + Caffeine in 1 tap)</string>
+    <string name="toggles_status_write">Backend: Write Settings (Torch + Rotate + Caffeine)</string>
+    <string name="toggles_status_torch_only">Backend: Torch ready • Grant Write Settings or Root for Rotate &amp; Caffeine</string>
+
+    <!-- Focus Timer Widgets -->
+    <string name="focus_widget_label">Focus Timer</string>
+    <string name="focus_widget_description">Minimalist Pomodoro focus ring &amp; live zero-drain countdown</string>
+    <string name="focus_monochrome_widget_label">Focus Timer (Monochrome)</string>
+    <string name="focus_monochrome_widget_description">Monochrome Pomodoro focus ring &amp; countdown</string>
+    <string name="focus_material_you_widget_label">Focus Timer (Material You)</string>
+    <string name="focus_material_you_widget_description">Material You Pomodoro focus ring &amp; countdown</string>
+    <string name="focus_phase_focus">FOCUS</string>
+    <string name="focus_phase_break">BREAK</string>
+    <string name="focus_toggle_desc">Start or pause focus timer</string>
+    <string name="focus_reset_desc">Reset timer or cycle preset</string>
+    <string name="focus_session_done">Focus complete! Ready for a 5m break</string>
+    <string name="focus_break_done">Break finished • Ready for 25m focus</string>
+    <string name="focus_config_title">Focus Timer Settings</string>
+    <string name="focus_config_preset">Timer duration</string>
+    <string name="focus_preset_25">25m</string>
+    <string name="focus_preset_15">15m</string>
+    <string name="focus_preset_5">5m</string>
 
     <!-- Common -->
     <string name="save_and_apply">Save</string>

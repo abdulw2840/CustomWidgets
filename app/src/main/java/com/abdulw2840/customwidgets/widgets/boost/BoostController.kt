@@ -5,27 +5,33 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
 import com.abdulw2840.customwidgets.root.RootRingerManager
 import com.abdulw2840.customwidgets.root.RootRingerService
+import com.abdulw2840.customwidgets.sync.WidgetSyncJobService
 import com.abdulw2840.customwidgets.widgets.PermissionPromptActivity
+import com.abdulw2840.customwidgets.widgets.WidgetAnimators
 import com.abdulw2840.customwidgets.widgets.WidgetHaptics
+import com.abdulw2840.customwidgets.widgets.WidgetRenderExecutor
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Executes cache & memory cleanup across Root and Non-Root modes while driving smooth
- * progress/RAM gauge animations across all active Boost & Clean widgets.
+ * Executes cache & memory cleanup across Root and Non-Root modes while driving silky
+ * time-paced progress/RAM gauge animations off the Main thread across all active Boost widgets.
  */
 object BoostController {
 
@@ -46,6 +52,7 @@ object BoostController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val runningFlag = AtomicBoolean(false)
+    private val settleInterpolator = OvershootInterpolator(1.08f)
 
     fun readMemory(context: Context): MemorySnapshot {
         val am = context.getSystemService(ActivityManager::class.java)
@@ -82,71 +89,77 @@ object BoostController {
         val before = readMemory(app)
 
         scope.launch {
+            var broadcastReleased = false
+            var landedClean = false
+            fun releaseBroadcast() {
+                if (!broadcastReleased) {
+                    broadcastReleased = true
+                    onFinished?.invoke()
+                }
+            }
+
             try {
+                val cleaningLabel = app.getString(R.string.boost_cleaning)
                 val cleanDeferred = async(Dispatchers.IO) {
-                    performCleanAndBoost(app, before)
+                    withTimeoutOrNull(4400L) {
+                        performCleanAndBoost(app, before)
+                    } ?: fallbackLocalSummary(app, before)
                 }
 
-                // Animate spinning sweep + Nothing dot pulse while clean runs
-                var sweep = 0f
-                var step = 0
-                while (!cleanDeferred.isCompleted && step < 16) {
-                    sweep = (sweep + 64f) % 360f
-                    val pulse = (step % 5) / 5f
-                    BaseBoostWidgetProvider.updateAllActive(
-                        context = app,
-                        displayPct = before.usedPct,
-                        isCleaning = true,
-                        sweepAngle = sweep,
-                        haloProgress = pulse,
-                        pressScale = if (step == 0) 0.96f else 1f,
-                        headlineOverride = app.getString(R.string.boost_cleaning),
-                        maxDimPx = 760,
-                    )
-                    step++
-                    delay(70L)
-                }
-
-                // Ensure at least a brief visual clean burst even when very fast
-                if (step < 4) {
-                    for (i in step until 4) {
-                        sweep = (sweep + 72f) % 360f
+                // Continuous wall-clock ~25fps comet arc spin while cleanDeferred works (never stalls!)
+                WidgetAnimators.animateWhileDeferred(
+                    deferred = cleanDeferred,
+                    maxWaitMs = 4600L,
+                    minVisualMs = 340L,
+                    frameIntervalMs = 40L,
+                ) { elapsedMs, step ->
+                    val sweep = ((elapsedMs * 0.44f) % 360f)
+                    val phase = (elapsedMs / 380f) * kotlin.math.PI.toFloat()
+                    val halo = ((elapsedMs % 520L) / 520f)
+                    val scale = if (step == 0) 0.955f else 1f
+                    WidgetRenderExecutor.runRender {
                         BaseBoostWidgetProvider.updateAllActive(
                             context = app,
                             displayPct = before.usedPct,
                             isCleaning = true,
                             sweepAngle = sweep,
-                            haloProgress = i / 4f,
-                            pressScale = if (i == 0) 0.96f else 1f,
-                            headlineOverride = app.getString(R.string.boost_cleaning),
-                            maxDimPx = 760,
+                            sweepPhaseRad = phase,
+                            haloProgress = halo,
+                            pressScale = scale,
+                            headlineOverride = cleaningLabel,
+                            maxDimPx = 680,
                         )
-                        delay(65L)
                     }
                 }
 
                 val summary = cleanDeferred.await()
-                WidgetPrefs.saveBoostSummary(app, summary.headline, System.currentTimeMillis())
+                WidgetPrefs.saveBoostSummary(app, summary.headline, System.currentTimeMillis(), 4200L)
                 WidgetHaptics.complete(app)
 
-                // Smoothly drop RAM percentage ring from beforePct -> afterPct
-                val settleSteps = floatArrayOf(0.25f, 0.55f, 0.82f, 1.0f)
-                for (t in settleSteps) {
-                    val interpPct = (summary.beforePct + (summary.afterPct - summary.beforePct) * t)
+                // Fluid ~26fps elastic drop of RAM percentage gauge + expanding dot-halo burst
+                WidgetAnimators.animateTimeline(
+                    durationMs = 360L,
+                    frameIntervalMs = 36L,
+                    interpolator = settleInterpolator,
+                ) { rawT, easedT ->
+                    val interpPct = (summary.beforePct + (summary.afterPct - summary.beforePct) * easedT)
                         .roundToInt()
-                    BaseBoostWidgetProvider.updateAllActive(
-                        context = app,
-                        displayPct = interpPct,
-                        isCleaning = false,
-                        sweepAngle = 0f,
-                        haloProgress = t,
-                        pressScale = 1f,
-                        headlineOverride = summary.headline,
-                        maxDimPx = if (t < 1f) 760 else 1100,
-                    )
-                    if (t < 1f) delay(55L)
+                        .coerceIn(1, 99)
+                    WidgetRenderExecutor.runRender {
+                        BaseBoostWidgetProvider.updateAllActive(
+                            context = app,
+                            displayPct = interpPct,
+                            isCleaning = false,
+                            sweepAngle = 0f,
+                            haloProgress = rawT,
+                            pressScale = if (rawT < 1f) 1f + (1f - rawT) * 0.02f else 1f,
+                            headlineOverride = summary.headline,
+                            maxDimPx = if (rawT < 1f) 680 else 960,
+                        )
+                    }
                 }
 
+                landedClean = true
                 val toastMsg = if (summary.freedBytes > 0L) {
                     app.getString(R.string.boost_toast_freed, summary.headline)
                 } else {
@@ -154,12 +167,31 @@ object BoostController {
                 }
                 Toast.makeText(app, toastMsg, Toast.LENGTH_SHORT).show()
 
-                // Return to calm live RAM view after showing the freed badge cleanly
-                delay(3200L)
-                BaseBoostWidgetProvider.updateAllActive(app)
+                // Schedule JobScheduler calm-reset + release goAsync() immediately so receiver never ANRs
+                WidgetSyncJobService.scheduleBoostCalmReset(app, 4200L)
+                releaseBroadcast()
+
+                // If process remains alive, perform exact calm transition cleanly right when window closes
+                delay(4250L)
+                WidgetPrefs.clearBoostCelebration(app)
+                WidgetRenderExecutor.runRender {
+                    BaseBoostWidgetProvider.updateAllActive(app, isCleaning = false)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Handled in finally below so widgets never remain stuck on Cleaning
             } finally {
+                if (!landedClean) {
+                    WidgetPrefs.clearBoostCelebration(app)
+                    runCatching {
+                        WidgetRenderExecutor.runRender {
+                            BaseBoostWidgetProvider.updateAllActive(app, isCleaning = false)
+                        }
+                    }
+                }
                 runningFlag.set(false)
-                onFinished?.invoke()
+                releaseBroadcast()
             }
         }
     }
@@ -169,9 +201,10 @@ object BoostController {
         before: MemorySnapshot,
     ): CleanSummary {
         val rootManager = RootRingerManager.get(context)
+        val cachedRoot = rootManager.getCachedRootState()
         val tryRoot = WidgetPrefs.wasRootKnownGranted(context) ||
-            rootManager.getCachedRootState() == true ||
-            !WidgetPrefs.isBoostNonRootPromptDismissed(context)
+            cachedRoot == true ||
+            (cachedRoot == null && !rootManager.isSessionRootDenied() && !WidgetPrefs.isBoostNonRootPromptDismissed(context))
 
         if (tryRoot) {
             val bundle = rootManager.cleanJunkAndBoost()
@@ -196,7 +229,13 @@ object BoostController {
             }
         }
 
-        // Non-root fallback: clear own caches, kill background processes, suggest GC
+        return fallbackLocalSummary(context, before)
+    }
+
+    private fun fallbackLocalSummary(
+        context: Context,
+        before: MemorySnapshot,
+    ): CleanSummary {
         var freedLocal = deleteDirContents(context.cacheDir) + deleteDirContents(context.codeCacheDir)
         context.externalCacheDir?.let { freedLocal += deleteDirContents(it) }
 

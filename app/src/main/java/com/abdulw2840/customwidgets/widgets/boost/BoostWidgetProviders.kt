@@ -61,10 +61,11 @@ abstract class BaseBoostWidgetProvider(
             displayPct: Int? = null,
             isCleaning: Boolean = false,
             sweepAngle: Float = 0f,
+            sweepPhaseRad: Float = 0f,
             haloProgress: Float = 1f,
             pressScale: Float = 1f,
             headlineOverride: String? = null,
-            maxDimPx: Int = 1100,
+            maxDimPx: Int = 960,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
@@ -82,6 +83,7 @@ abstract class BaseBoostWidgetProvider(
                             displayPct = displayPct,
                             isCleaning = isCleaning,
                             sweepAngle = sweepAngle,
+                            sweepPhaseRad = sweepPhaseRad,
                             haloProgress = haloProgress,
                             pressScale = pressScale,
                             headlineOverride = headlineOverride,
@@ -100,10 +102,11 @@ abstract class BaseBoostWidgetProvider(
             displayPct: Int? = null,
             isCleaning: Boolean = false,
             sweepAngle: Float = 0f,
+            sweepPhaseRad: Float = 0f,
             haloProgress: Float = 1f,
             pressScale: Float = 1f,
             headlineOverride: String? = null,
-            maxDimPx: Int = 1100,
+            maxDimPx: Int = 960,
         ): RemoteViews {
             val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
                 context = context,
@@ -114,11 +117,13 @@ abstract class BaseBoostWidgetProvider(
             val bitmap = BoostRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
+                widgetId = widgetId,
                 boxWidthDp = boxW,
                 boxHeightDp = boxH,
                 displayPct = displayPct,
                 isCleaning = isCleaning,
                 sweepAngle = sweepAngle,
+                sweepPhaseRad = sweepPhaseRad,
                 haloProgress = haloProgress,
                 pressScale = pressScale,
                 headlineOverride = headlineOverride,

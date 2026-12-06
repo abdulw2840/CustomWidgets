@@ -1,0 +1,88 @@
+package com.abdulw2840.customwidgets.widgets.vitals
+
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import android.widget.RadioGroup
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.coroutineScope
+import com.abdulw2840.customwidgets.R
+import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.root.RootRingerManager
+import com.abdulw2840.customwidgets.widgets.WidgetRenderExecutor
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.launch
+
+/** System Vitals widget configuration reachable via Launcher Widget Settings. */
+class VitalsConfigActivity : AppCompatActivity() {
+
+    private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private lateinit var tvStatus: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setResult(RESULT_CANCELED)
+        appWidgetId = intent?.extras?.getInt(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID,
+        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        setContentView(R.layout.activity_vitals_config)
+
+        val rgUnit = findViewById<RadioGroup>(R.id.rg_vitals_unit)
+        rgUnit.check(if (WidgetPrefs.isVitalsFahrenheit(this)) R.id.rb_vitals_f else R.id.rb_vitals_c)
+
+        val switchPower = findViewById<MaterialSwitch>(R.id.switch_vitals_power)
+        switchPower.isChecked = WidgetPrefs.isVitalsShowPower(this)
+
+        val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_vitals_haptics)
+        switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
+
+        tvStatus = findViewById(R.id.tv_vitals_root_status)
+        updateStatus()
+
+        findViewById<MaterialButton>(R.id.btn_vitals_verify_root).setOnClickListener {
+            lifecycle.coroutineScope.launch {
+                RootRingerManager.get(this@VitalsConfigActivity)
+                    .requestOrCheckRoot(explicitUserProbe = true)
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    updateStatus()
+                    VitalsController.refreshWithAnimation(this@VitalsConfigActivity)
+                }
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_vitals_save).setOnClickListener {
+            WidgetPrefs.setVitalsFahrenheit(this, rgUnit.checkedRadioButtonId == R.id.rb_vitals_f)
+            WidgetPrefs.setVitalsShowPower(this, switchPower.isChecked)
+            WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+
+            WidgetRenderExecutor.launchRender {
+                BaseVitalsWidgetProvider.updateAllActive(applicationContext)
+            }
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                setResult(
+                    RESULT_OK,
+                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                )
+            }
+            finish()
+        }
+    }
+
+    private fun updateStatus() {
+        val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
+            RootRingerManager.get(this).getCachedRootState() == true
+        tvStatus.text = getString(
+            if (rootKnown) R.string.vitals_status_root else R.string.vitals_status_standard,
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateStatus()
+    }
+}

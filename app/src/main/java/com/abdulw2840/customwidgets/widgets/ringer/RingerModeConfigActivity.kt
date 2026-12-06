@@ -9,24 +9,22 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.coroutineScope
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
 import com.abdulw2840.customwidgets.root.RootRingerManager
+import com.abdulw2840.customwidgets.widgets.WidgetRenderExecutor
 import com.abdulw2840.customwidgets.widgets.boost.BaseBoostWidgetProvider
 import com.abdulw2840.customwidgets.widgets.weather.WeatherWidgetUpdater
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Widget configuration screen reachable via launcher Widget Settings (not App Drawer). */
 class RingerModeConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private val uiJob = Job()
-    private val uiScope = CoroutineScope(uiJob + Dispatchers.Main.immediate)
+    private lateinit var tvRootStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,27 +46,18 @@ class RingerModeConfigActivity : AppCompatActivity() {
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_ringer_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
 
-        val tvRootStatus = findViewById<TextView>(R.id.tv_root_status)
-        fun updateStatusLabel() {
-            val nm = getSystemService(NotificationManager::class.java)
-            val dndGranted = nm?.isNotificationPolicyAccessGranted == true
-            val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
-                RootRingerManager.get(this).getCachedRootState() == true
-            val statusText = when {
-                rootKnown -> getString(R.string.ringer_root_granted)
-                dndGranted -> getString(R.string.ringer_dnd_granted_status)
-                else -> getString(R.string.ringer_root_unavailable)
-            }
-            tvRootStatus.text = getString(R.string.ringer_config_root_status, statusText)
-        }
+        tvRootStatus = findViewById(R.id.tv_root_status)
         updateStatusLabel()
 
         findViewById<MaterialButton>(R.id.btn_verify_root).setOnClickListener {
-            uiScope.launch {
-                RootRingerManager.get(this@RingerModeConfigActivity).requestOrCheckRoot()
+            lifecycle.coroutineScope.launch {
+                RootRingerManager.get(this@RingerModeConfigActivity)
+                    .requestOrCheckRoot(explicitUserProbe = true)
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     updateStatusLabel()
-                    BaseRingerModeWidgetProvider.updateAllActive(this@RingerModeConfigActivity)
+                    WidgetRenderExecutor.runRender {
+                        BaseRingerModeWidgetProvider.updateAllActive(this@RingerModeConfigActivity)
+                    }
                 }
             }
         }
@@ -88,9 +77,11 @@ class RingerModeConfigActivity : AppCompatActivity() {
             WidgetPrefs.setRingerTheme(this, mode)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
 
-            BaseRingerModeWidgetProvider.updateAllActive(this)
-            WeatherWidgetUpdater.renderAllCached(this)
-            BaseBoostWidgetProvider.updateAllActive(this)
+            WidgetRenderExecutor.launchRender {
+                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                WeatherWidgetUpdater.renderAllCached(applicationContext)
+                BaseBoostWidgetProvider.updateAllActive(applicationContext)
+            }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(
                     RESULT_OK,
@@ -101,13 +92,24 @@ class RingerModeConfigActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        BaseRingerModeWidgetProvider.updateAllActive(this)
+    private fun updateStatusLabel() {
+        val nm = getSystemService(NotificationManager::class.java)
+        val dndGranted = nm?.isNotificationPolicyAccessGranted == true
+        val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
+            RootRingerManager.get(this).getCachedRootState() == true
+        val statusText = when {
+            rootKnown -> getString(R.string.ringer_root_granted)
+            dndGranted -> getString(R.string.ringer_dnd_granted_status)
+            else -> getString(R.string.ringer_root_unavailable)
+        }
+        tvRootStatus.text = getString(R.string.ringer_config_root_status, statusText)
     }
 
-    override fun onDestroy() {
-        uiJob.cancel()
-        super.onDestroy()
+    override fun onResume() {
+        super.onResume()
+        updateStatusLabel()
+        WidgetRenderExecutor.launchRender {
+            BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+        }
     }
 }

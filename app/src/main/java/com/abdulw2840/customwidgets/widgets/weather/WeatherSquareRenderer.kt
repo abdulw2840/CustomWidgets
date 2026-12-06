@@ -10,10 +10,10 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetMaterialYouPalette
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
@@ -36,7 +36,7 @@ object WeatherSquareRenderer {
         animT: Float = 1f,
         refreshAngle: Float = 0f,
         pressScale: Float = 1f,
-        maxDimPx: Int = 1100,
+        maxDimPx: Int = 960,
     ): Bitmap {
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -52,9 +52,10 @@ object WeatherSquareRenderer {
 
         val bitmap = Bitmap.createBitmap(bounds.widthPx, bounds.heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        val scratch = WidgetCanvasUtils.scratch()
 
         val pad = 4f * d
-        val cardRect = RectF(pad, pad, w - pad, h - pad)
+        val cardRect = scratch.rectA.apply { set(pad, pad, w - pad, h - pad) }
         val cw = cardRect.width()
         val ch = cardRect.height()
 
@@ -80,12 +81,9 @@ object WeatherSquareRenderer {
         val humidity = WidgetPrefs.getCachedHumidity(context)
         val forecast = WeatherFormatter.decodeForecast(WidgetPrefs.getCachedForecast(context))
 
-        val isDark = WidgetMaterialYouPalette.isNightMode(context)
-        val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
-            WidgetMaterialYouPalette.resolve(context, isDark)
-        } else {
-            null
-        }
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val isDark = surface.isDark
+        val palette = surface.palette
         val forceLightOnDarkBg = themeStyle == WidgetThemeStyle.COLOR
 
         canvas.save()
@@ -95,93 +93,75 @@ object WeatherSquareRenderer {
         val (bgTop, bgBottom, orbColor) =
             resolveBackgroundColors(themeStyle, isDark, palette, wmoCode, isDay)
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            shader = LinearGradient(
-                cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
-                bgTop, bgBottom, Shader.TileMode.CLAMP,
-            )
-        }
+        val bgPaint = scratch.fillPaint
+        bgPaint.shader = LinearGradient(
+            cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
+            bgTop, bgBottom, Shader.TileMode.CLAMP,
+        )
         canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, bgPaint)
 
         val orbCx = cardRect.right - cw * 0.22f
         val orbCy = cardRect.top + ch * 0.34f
         val orbR = min(cw, ch) * 0.42f
-        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            shader = RadialGradient(
-                orbCx, orbCy, orbR,
-                intArrayOf(
-                    ColorUtils.setAlphaComponent(
-                        orbColor,
-                        if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) 80 else 95,
-                    ),
-                    Color.TRANSPARENT,
+        bgPaint.shader = RadialGradient(
+            orbCx, orbCy, orbR,
+            intArrayOf(
+                ColorUtils.setAlphaComponent(
+                    orbColor,
+                    if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) 80 else 95,
                 ),
-                null,
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawCircle(orbCx, orbCy, orbR, glowPaint)
+                Color.TRANSPARENT,
+            ),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(orbCx, orbCy, orbR, bgPaint)
+        bgPaint.shader = null
 
-        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * d
-            color = when {
-                palette != null ->
-                    ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
-                themeStyle == WidgetThemeStyle.COLOR -> Color.argb(56, 255, 255, 255)
-                isDark -> Color.argb(46, 255, 255, 255)
-                else -> Color.argb(30, 0, 0, 0)
-            }
+        val strokePaint = scratch.strokePaint
+        strokePaint.pathEffect = null
+        strokePaint.strokeWidth = 1f * d
+        strokePaint.color = when {
+            palette != null -> surface.outline
+            themeStyle == WidgetThemeStyle.COLOR -> Color.argb(56, 255, 255, 255)
+            else -> surface.outline
         }
         canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, strokePaint)
 
-        val primaryTextColor = when {
-            forceLightOnDarkBg -> Color.WHITE
-            palette != null -> palette.onSurface
-            isDark -> Color.rgb(242, 244, 248)
-            else -> Color.rgb(22, 24, 28)
-        }
-        val secondaryTextColor = when {
-            forceLightOnDarkBg -> Color.argb(215, 232, 238, 248)
-            palette != null -> palette.onSurfaceVariant
-            isDark -> Color.rgb(174, 180, 192)
-            else -> Color.rgb(92, 99, 112)
+        val primaryTextColor = if (forceLightOnDarkBg) Color.WHITE else surface.primaryText
+        val secondaryTextColor = if (forceLightOnDarkBg) {
+            Color.argb(215, 232, 238, 248)
+        } else {
+            surface.secondaryText
         }
         val innerPad = (min(cw, ch) * 0.09f).coerceIn(10f * d, 16f * d)
 
-        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val iconFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val iconStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        val arcRect = RectF()
-        val shapePath = Path()
+        val arcRect = scratch.rectB
+        val shapePath = scratch.path
 
         // 1. Header
         val headerTop = cardRect.top + innerPad
         val headerH = 22f * d
         val headerCy = headerTop + headerH / 2f
         val pinCx = cardRect.left + innerPad + 5f * d
-        drawLocationPin(canvas, pinCx, headerCy, 5.2f * d, secondaryTextColor, iconFillPaint, shapePath)
+        drawLocationPin(canvas, pinCx, headerCy, 5.2f * d, secondaryTextColor, bgPaint, shapePath)
 
         val refreshSize = 24f * d
-        val refreshBtnRect = RectF(
-            cardRect.right - innerPad - refreshSize,
-            headerCy - refreshSize / 2f,
-            cardRect.right - innerPad,
-            headerCy + refreshSize / 2f,
-        )
-        pillPaint.color = when {
+        val refreshBtnRect = scratch.rectC.apply {
+            set(
+                cardRect.right - innerPad - refreshSize,
+                headerCy - refreshSize / 2f,
+                cardRect.right - innerPad,
+                headerCy + refreshSize / 2f,
+            )
+        }
+        bgPaint.color = when {
             forceLightOnDarkBg -> Color.argb(42, 255, 255, 255)
             palette != null -> palette.primaryContainer
             isDark -> Color.argb(42, 255, 255, 255)
             else -> Color.argb(26, 0, 0, 0)
         }
-        canvas.drawCircle(refreshBtnRect.centerX(), refreshBtnRect.centerY(), refreshSize / 2f, pillPaint)
+        canvas.drawCircle(refreshBtnRect.centerX(), refreshBtnRect.centerY(), refreshSize / 2f, bgPaint)
         drawRefreshGlyph(
             canvas = canvas,
             cx = refreshBtnRect.centerX(),
@@ -190,21 +170,20 @@ object WeatherSquareRenderer {
             color = palette?.onPrimaryContainer ?: primaryTextColor,
             angleDeg = refreshAngle,
             density = d,
-            iconFillPaint = iconFillPaint,
-            iconStrokePaint = iconStrokePaint,
+            iconFillPaint = bgPaint,
+            iconStrokePaint = strokePaint,
             arcRect = arcRect,
             shapePath = shapePath,
         )
 
         val cityStart = pinCx + 9f * d
         val cityMaxW = (refreshBtnRect.left - 8f * d - cityStart).coerceAtLeast(30f * d)
-        val cityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            textAlign = Paint.Align.LEFT
-            textSize = (ch * 0.088f).coerceIn(11f * d, 15f * d)
-            color = primaryTextColor
-        }
-        val fittedCity = fitText(resolvedCity, cityPaint, cityMaxW)
+        val cityPaint = scratch.textPaint
+        cityPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        cityPaint.textAlign = Paint.Align.LEFT
+        cityPaint.textSize = (ch * 0.088f).coerceIn(11f * d, 15f * d)
+        cityPaint.color = primaryTextColor
+        val fittedCity = WidgetCanvasUtils.fitTextWithEllipsis(resolvedCity, cityPaint, cityMaxW)
         val cityFm = cityPaint.fontMetrics
         canvas.drawText(fittedCity, cityStart, headerCy - (cityFm.ascent + cityFm.descent) / 2f, cityPaint)
 
@@ -216,13 +195,12 @@ object WeatherSquareRenderer {
             cardRect.right - innerPad,
             cardRect.bottom - innerPad,
         )
-        pillPaint.color = when {
+        bgPaint.color = when {
             forceLightOnDarkBg -> Color.argb(38, 12, 18, 32)
             palette != null -> ColorUtils.setAlphaComponent(palette.surfaceVariant, 220)
-            isDark -> Color.rgb(34, 36, 42)
-            else -> Color.rgb(232, 235, 240)
+            else -> surface.surfaceVariant
         }
-        canvas.drawRoundRect(forecastCardRect, forecastH * 0.28f, forecastH * 0.28f, pillPaint)
+        canvas.drawRoundRect(forecastCardRect, forecastH * 0.28f, forecastH * 0.28f, bgPaint)
 
         // 3. Hero current temp + condition + weather glyph
         val heroTop = headerTop + headerH + 4f * d
@@ -244,8 +222,8 @@ object WeatherSquareRenderer {
             palette = palette,
             animT = animT,
             density = d,
-            iconFillPaint = iconFillPaint,
-            iconStrokePaint = iconStrokePaint,
+            iconFillPaint = bgPaint,
+            iconStrokePaint = strokePaint,
             arcRect = arcRect,
             shapePath = shapePath,
             forceLightOnDarkBg = forceLightOnDarkBg,
@@ -254,44 +232,44 @@ object WeatherSquareRenderer {
         val heroTextMaxW =
             (heroIconCx - heroIconSize * 0.58f - (cardRect.left + innerPad)).coerceAtLeast(40f * d)
         val cleanTemp = tempText.removeSuffix("C").removeSuffix("F")
-        val tempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            textAlign = Paint.Align.LEFT
-            textSize = (heroH * 0.44f).coerceIn(22f * d, 38f * d)
-            color = primaryTextColor
-        }
+        val tempPaint = scratch.textPaint
+        tempPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        tempPaint.textAlign = Paint.Align.LEFT
+        tempPaint.textSize = (heroH * 0.44f).coerceIn(22f * d, 38f * d)
+        tempPaint.color = primaryTextColor
+        val tempFm = tempPaint.fontMetrics
+        val tempLineH = tempFm.descent - tempFm.ascent
+
         val condPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = WidgetCanvasUtils.SANS_MEDIUM
             textAlign = Paint.Align.LEFT
             textSize = (heroH * 0.20f).coerceIn(11f * d, 15f * d)
             color = primaryTextColor
         }
+        val condFm = condPaint.fontMetrics
+        val condLineH = condFm.descent - condFm.ascent
+
         val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            typeface = WidgetCanvasUtils.SANS_REGULAR
             textAlign = Paint.Align.LEFT
             textSize = (heroH * 0.17f).coerceIn(10f * d, 12.5f * d)
             color = secondaryTextColor
         }
-
         val metaString = buildMetaSummary(hasCity, highTemp, lowTemp, humidity, feelsLike)
-        val tempFm = tempPaint.fontMetrics
-        val condFm = condPaint.fontMetrics
         val metaFm = metaPaint.fontMetrics
-        val tempLineH = tempFm.descent - tempFm.ascent
-        val condLineH = condFm.descent - condFm.ascent
         val metaLineH = if (metaString.isNotEmpty()) metaFm.descent - metaFm.ascent else 0f
         val blockH = tempLineH + condLineH + metaLineH
         val blockTop = (heroCy - blockH / 2f).coerceAtLeast(heroTop)
 
         canvas.drawText(cleanTemp, cardRect.left + innerPad, blockTop - tempFm.ascent, tempPaint)
-        val fittedCond = fitText(
+        val fittedCond = WidgetCanvasUtils.fitTextWithEllipsis(
             if (isRefreshing) context.getString(R.string.weather_widget_updating) else conditionLabel,
             condPaint,
             heroTextMaxW,
         )
         canvas.drawText(fittedCond, cardRect.left + innerPad, blockTop + tempLineH - condFm.ascent, condPaint)
         if (metaString.isNotEmpty()) {
-            val fittedMeta = fitText(metaString, metaPaint, heroTextMaxW)
+            val fittedMeta = WidgetCanvasUtils.fitTextWithEllipsis(metaString, metaPaint, heroTextMaxW)
             canvas.drawText(
                 fittedMeta,
                 cardRect.left + innerPad,
@@ -315,8 +293,8 @@ object WeatherSquareRenderer {
             secondaryText = secondaryTextColor,
             forceLightOnDarkBg = forceLightOnDarkBg,
             density = d,
-            iconFillPaint = iconFillPaint,
-            iconStrokePaint = iconStrokePaint,
+            iconFillPaint = bgPaint,
+            iconStrokePaint = strokePaint,
             arcRect = arcRect,
             shapePath = shapePath,
         )
@@ -378,13 +356,13 @@ object WeatherSquareRenderer {
         val colW = rect.width() / cols
 
         val forecastDayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = WidgetCanvasUtils.SANS_MEDIUM
             textAlign = Paint.Align.CENTER
             textSize = (rect.height() * 0.21f).coerceIn(9f * density, 11.5f * density)
             color = secondaryText
         }
         val forecastTempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             textAlign = Paint.Align.CENTER
             textSize = (rect.height() * 0.23f).coerceIn(9.5f * density, 12.5f * density)
             color = primaryText
@@ -521,15 +499,5 @@ object WeatherSquareRenderer {
         iconFillPaint.color = color
         canvas.drawPath(shapePath, iconFillPaint)
         canvas.restore()
-    }
-
-    private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
-        if (paint.measureText(text) <= maxWidth) return text
-        val ellipsis = "..."
-        var end = text.length
-        while (end > 1 && paint.measureText(text.substring(0, end) + ellipsis) > maxWidth) {
-            end--
-        }
-        return if (end <= 1) text.take(1) + ellipsis else text.substring(0, end) + ellipsis
     }
 }

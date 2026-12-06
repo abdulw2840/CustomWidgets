@@ -12,8 +12,11 @@ object WidgetPrefs {
     const val THEME_LIGHT = 1
     const val THEME_DARK = 2
 
-    const val BOOST_SHAPE_AUTO = 0
-    const val BOOST_SHAPE_CIRCLE = 1
+    const val SHAPE_AUTO = 0
+    const val SHAPE_CIRCLE = 1
+
+    const val BOOST_SHAPE_AUTO = SHAPE_AUTO
+    const val BOOST_SHAPE_CIRCLE = SHAPE_CIRCLE
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -34,7 +37,14 @@ object WidgetPrefs {
         prefs(context).edit().putBoolean("boost_non_root_prompt_dismissed", dismissed).apply()
     }
 
-    // --- Ringer Mode Widgets ---
+    fun isTogglesWritePromptDismissed(context: Context): Boolean =
+        prefs(context).getBoolean("toggles_write_prompt_dismissed", false)
+
+    fun setTogglesWritePromptDismissed(context: Context, dismissed: Boolean) {
+        prefs(context).edit().putBoolean("toggles_write_prompt_dismissed", dismissed).apply()
+    }
+
+    // --- Global Appearance & Haptics ---
 
     fun getRingerTheme(context: Context): Int =
         prefs(context).getInt("ringer_theme_mode", THEME_AUTO)
@@ -154,17 +164,147 @@ object WidgetPrefs {
     fun getBoostLastTimestamp(context: Context): Long =
         prefs(context).getLong("boost_last_timestamp", 0L)
 
-    fun saveBoostSummary(context: Context, summary: String, timestampMs: Long) {
+    fun getBoostCelebrationUntil(context: Context): Long =
+        prefs(context).getLong("boost_celebration_until", 0L)
+
+    fun saveBoostSummary(
+        context: Context,
+        summary: String,
+        timestampMs: Long,
+        celebrationDurationMs: Long = 4200L,
+    ) {
         prefs(context).edit()
             .putString("boost_last_status", summary)
             .putLong("boost_last_timestamp", timestampMs)
+            .putLong("boost_celebration_until", timestampMs + celebrationDurationMs)
             .apply()
     }
 
-    fun getBoostShape(context: Context): Int =
-        prefs(context).getInt("boost_shape_mode", BOOST_SHAPE_AUTO)
+    fun clearBoostCelebration(context: Context) {
+        prefs(context).edit().putLong("boost_celebration_until", 0L).apply()
+    }
 
-    fun setBoostShape(context: Context, shape: Int) {
-        prefs(context).edit().putInt("boost_shape_mode", shape).apply()
+    fun getBoostShape(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val fallback = sp.getInt("boost_shape_mode", BOOST_SHAPE_AUTO)
+        if (widgetId > 0) {
+            return sp.getInt("boost_shape_mode_$widgetId", fallback)
+        }
+        return fallback
+    }
+
+    fun setBoostShape(context: Context, shape: Int, widgetId: Int = -1) {
+        val editor = prefs(context).edit().putInt("boost_shape_mode", shape)
+        if (widgetId > 0) {
+            editor.putInt("boost_shape_mode_$widgetId", shape)
+        }
+        editor.apply()
+    }
+
+    // --- System Vitals Telemetry Widgets ---
+
+    fun isVitalsFahrenheit(context: Context): Boolean =
+        prefs(context).getBoolean("vitals_fahrenheit", false)
+
+    fun setVitalsFahrenheit(context: Context, fahrenheit: Boolean) {
+        prefs(context).edit().putBoolean("vitals_fahrenheit", fahrenheit).apply()
+    }
+
+    fun isVitalsShowPower(context: Context): Boolean =
+        prefs(context).getBoolean("vitals_show_power", true)
+
+    fun setVitalsShowPower(context: Context, show: Boolean) {
+        prefs(context).edit().putBoolean("vitals_show_power", show).apply()
+    }
+
+    fun getCachedCpuMaxMhz(context: Context): Int =
+        prefs(context).getInt("vitals_cpu_max_mhz", 0)
+
+    fun getCachedSocTempC(context: Context): Float =
+        prefs(context).getFloat("vitals_soc_temp_c", Float.NaN)
+
+    fun saveCachedVitalsCpu(context: Context, cpuMaxMhz: Int, socTempC: Float) {
+        prefs(context).edit()
+            .putInt("vitals_cpu_max_mhz", cpuMaxMhz)
+            .putFloat("vitals_soc_temp_c", socTempC)
+            .apply()
+    }
+
+    // --- Quick Toggles Capsule Widgets ---
+
+    fun isTorchCachedOn(context: Context): Boolean =
+        prefs(context).getBoolean("toggles_torch_on", false)
+
+    fun setTorchCachedOn(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("toggles_torch_on", on).apply()
+    }
+
+    fun getSavedScreenTimeoutMs(context: Context): Int =
+        prefs(context).getInt("toggles_saved_timeout_ms", 60_000)
+
+    fun setSavedScreenTimeoutMs(context: Context, timeoutMs: Int) {
+        prefs(context).edit().putInt("toggles_saved_timeout_ms", timeoutMs).apply()
+    }
+
+    fun isCaffeineActive(context: Context): Boolean =
+        prefs(context).getBoolean("toggles_caffeine_active", false)
+
+    fun setCaffeineActive(context: Context, active: Boolean) {
+        prefs(context).edit().putBoolean("toggles_caffeine_active", active).apply()
+    }
+
+    // --- Focus Pomodoro Timer Widgets ---
+
+    fun getFocusPresetMinutes(context: Context): Int =
+        prefs(context).getInt("focus_preset_minutes", 25).coerceIn(1, 90)
+
+    fun setFocusPresetMinutes(context: Context, minutes: Int) {
+        prefs(context).edit().putInt("focus_preset_minutes", minutes.coerceIn(1, 90)).apply()
+    }
+
+    fun isFocusRunning(context: Context): Boolean =
+        prefs(context).getBoolean("focus_running", false)
+
+    fun getFocusEndElapsedMs(context: Context): Long =
+        prefs(context).getLong("focus_end_elapsed_ms", 0L)
+
+    fun getFocusRemainingMs(context: Context): Long =
+        prefs(context).getLong("focus_remaining_ms", getFocusPresetMinutes(context) * 60_000L)
+
+    fun isFocusBreakPhase(context: Context): Boolean =
+        prefs(context).getBoolean("focus_break_phase", false)
+
+    fun getFocusCompletedSessions(context: Context): Int =
+        prefs(context).getInt("focus_completed_sessions", 0)
+
+    fun getFocusShape(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val fallback = sp.getInt("focus_shape_mode", SHAPE_AUTO)
+        return if (widgetId > 0) sp.getInt("focus_shape_mode_$widgetId", fallback) else fallback
+    }
+
+    fun setFocusShape(context: Context, shape: Int, widgetId: Int = -1) {
+        val editor = prefs(context).edit().putInt("focus_shape_mode", shape)
+        if (widgetId > 0) {
+            editor.putInt("focus_shape_mode_$widgetId", shape)
+        }
+        editor.apply()
+    }
+
+    fun saveFocusState(
+        context: Context,
+        running: Boolean,
+        endElapsedMs: Long,
+        remainingMs: Long,
+        isBreakPhase: Boolean,
+        completedSessions: Int = getFocusCompletedSessions(context),
+    ) {
+        prefs(context).edit()
+            .putBoolean("focus_running", running)
+            .putLong("focus_end_elapsed_ms", endElapsedMs)
+            .putLong("focus_remaining_ms", remainingMs.coerceAtLeast(0L))
+            .putBoolean("focus_break_phase", isBreakPhase)
+            .putInt("focus_completed_sessions", completedSessions.coerceAtLeast(0))
+            .apply()
     }
 }

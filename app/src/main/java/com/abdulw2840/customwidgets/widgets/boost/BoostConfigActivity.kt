@@ -8,23 +8,23 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.coroutineScope
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
 import com.abdulw2840.customwidgets.root.RootRingerManager
 import com.abdulw2840.customwidgets.widgets.PermissionPromptActivity
+import com.abdulw2840.customwidgets.widgets.WidgetRenderExecutor
+import com.abdulw2840.customwidgets.widgets.ringer.BaseRingerModeWidgetProvider
+import com.abdulw2840.customwidgets.widgets.weather.WeatherWidgetUpdater
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Boost & Clean widget configuration reachable via Launcher Widget Settings. */
 class BoostConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private val uiJob = Job()
-    private val uiScope = CoroutineScope(uiJob + Dispatchers.Main.immediate)
+    private lateinit var tvStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,7 +38,7 @@ class BoostConfigActivity : AppCompatActivity() {
 
         val rgShape = findViewById<RadioGroup>(R.id.rg_boost_shape)
         rgShape.check(
-            if (WidgetPrefs.getBoostShape(this) == WidgetPrefs.BOOST_SHAPE_CIRCLE) {
+            if (WidgetPrefs.getBoostShape(this, appWidgetId) == WidgetPrefs.BOOST_SHAPE_CIRCLE) {
                 R.id.rb_shape_circle
             } else {
                 R.id.rb_shape_auto
@@ -55,25 +55,18 @@ class BoostConfigActivity : AppCompatActivity() {
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_boost_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
 
-        val tvStatus = findViewById<TextView>(R.id.tv_boost_mode_status)
-        fun updateStatus() {
-            val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
-                RootRingerManager.get(this).getCachedRootState() == true
-            val usage = PermissionPromptActivity.hasUsageStatsPermission(this)
-            tvStatus.text = when {
-                rootKnown -> getString(R.string.boost_status_root)
-                usage -> getString(R.string.boost_status_usage)
-                else -> getString(R.string.boost_status_standard)
-            }
-        }
+        tvStatus = findViewById(R.id.tv_boost_mode_status)
         updateStatus()
 
         findViewById<MaterialButton>(R.id.btn_boost_verify_root).setOnClickListener {
-            uiScope.launch {
-                RootRingerManager.get(this@BoostConfigActivity).requestOrCheckRoot()
+            lifecycle.coroutineScope.launch {
+                RootRingerManager.get(this@BoostConfigActivity)
+                    .requestOrCheckRoot(explicitUserProbe = true)
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     updateStatus()
-                    BaseBoostWidgetProvider.updateAllActive(this@BoostConfigActivity)
+                    WidgetRenderExecutor.runRender {
+                        BaseBoostWidgetProvider.updateAllActive(this@BoostConfigActivity)
+                    }
                 }
             }
         }
@@ -90,7 +83,7 @@ class BoostConfigActivity : AppCompatActivity() {
             } else {
                 WidgetPrefs.BOOST_SHAPE_AUTO
             }
-            WidgetPrefs.setBoostShape(this, shape)
+            WidgetPrefs.setBoostShape(this, shape, appWidgetId)
 
             val mode = when (rgTheme.checkedRadioButtonId) {
                 R.id.rb_boost_light -> WidgetPrefs.THEME_LIGHT
@@ -100,7 +93,11 @@ class BoostConfigActivity : AppCompatActivity() {
             WidgetPrefs.setRingerTheme(this, mode)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
 
-            BaseBoostWidgetProvider.updateAllActive(this)
+            WidgetRenderExecutor.launchRender {
+                BaseBoostWidgetProvider.updateAllActive(applicationContext)
+                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                WeatherWidgetUpdater.renderAllCached(applicationContext)
+            }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(
                     RESULT_OK,
@@ -111,13 +108,24 @@ class BoostConfigActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        BaseBoostWidgetProvider.updateAllActive(this)
+    private fun updateStatus() {
+        val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
+            RootRingerManager.get(this).getCachedRootState() == true
+        val usage = PermissionPromptActivity.hasUsageStatsPermission(this)
+        tvStatus.text = when {
+            rootKnown -> getString(R.string.boost_status_root)
+            usage -> getString(R.string.boost_status_usage)
+            else -> getString(R.string.boost_status_standard)
+        }
     }
 
-    override fun onDestroy() {
-        uiJob.cancel()
-        super.onDestroy()
+    override fun onResume() {
+        super.onResume()
+        updateStatus()
+        lifecycle.coroutineScope.launch {
+            WidgetRenderExecutor.runRender {
+                BaseBoostWidgetProvider.updateAllActive(this@BoostConfigActivity)
+            }
+        }
     }
 }

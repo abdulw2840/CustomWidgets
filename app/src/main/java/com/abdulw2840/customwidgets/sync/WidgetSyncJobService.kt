@@ -9,7 +9,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.Settings
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.widgets.WidgetRenderExecutor
+import com.abdulw2840.customwidgets.widgets.boost.BaseBoostWidgetProvider
 import com.abdulw2840.customwidgets.widgets.ringer.BaseRingerModeWidgetProvider
+import com.abdulw2840.customwidgets.widgets.toggles.BaseQuickTogglesWidgetProvider
 import com.abdulw2840.customwidgets.widgets.weather.WeatherWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,9 +22,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Notification-free background sync:
- * - Job [JOB_RINGER_URI]: wakes on Settings mode_ringer/zen_mode changes so hardware volume
- *   keys & Quick Settings keep all 3 Ringer widgets synced even after process death.
- * - Job [JOB_WEATHER_PERIODIC]: periodically refreshes Open-Meteo weather when active.
+ * - [JOB_RINGER_URI]: wakes on mode_ringer / zen_mode changes for live Ringer pills.
+ * - [JOB_WEATHER_PERIODIC]: periodic Open-Meteo weather refresh.
+ * - [JOB_BOOST_CALM_RESET]: one-shot calm state transition so "Freed XXX MB" cleanly reverts.
+ * - [JOB_TOGGLES_URI]: wakes on accelerometer_rotation / screen_off_timeout changes.
  */
 class WidgetSyncJobService : JobService() {
 
@@ -30,9 +34,30 @@ class WidgetSyncJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         return when (params.jobId) {
             JOB_RINGER_URI -> {
-                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                WidgetRenderExecutor.launchRender {
+                    BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                }
                 ensureRingerSyncScheduled(applicationContext)
                 false
+            }
+
+            JOB_TOGGLES_URI -> {
+                WidgetRenderExecutor.launchRender {
+                    BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+                }
+                syncTogglesSchedule(applicationContext)
+                false
+            }
+
+            JOB_BOOST_CALM_RESET -> {
+                WidgetPrefs.clearBoostCelebration(applicationContext)
+                serviceScope.launch {
+                    WidgetRenderExecutor.runRender {
+                        BaseBoostWidgetProvider.updateAllActive(applicationContext, isCleaning = false)
+                    }
+                    jobFinished(params, false)
+                }
+                true
             }
 
             JOB_WEATHER_PERIODIC -> {
@@ -57,6 +82,8 @@ class WidgetSyncJobService : JobService() {
     companion object {
         private const val JOB_RINGER_URI = 1001
         private const val JOB_WEATHER_PERIODIC = 1002
+        private const val JOB_BOOST_CALM_RESET = 1003
+        private const val JOB_TOGGLES_URI = 1004
 
         fun ensureRingerSyncScheduled(context: Context) {
             val app = context.applicationContext
@@ -92,6 +119,50 @@ class WidgetSyncJobService : JobService() {
                 .setTriggerContentMaxDelay(300L)
 
             scheduler.schedule(builder.build())
+        }
+
+        fun syncTogglesSchedule(context: Context) {
+            val app = context.applicationContext
+            val scheduler = app.getSystemService(JobScheduler::class.java) ?: return
+            if (!BaseQuickTogglesWidgetProvider.hasAnyActiveWidgets(app)) {
+                scheduler.cancel(JOB_TOGGLES_URI)
+                return
+            }
+
+            val builder = JobInfo.Builder(
+                JOB_TOGGLES_URI,
+                ComponentName(app, WidgetSyncJobService::class.java),
+            )
+                .addTriggerContentUri(
+                    JobInfo.TriggerContentUri(
+                        Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION),
+                        JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS,
+                    ),
+                )
+                .addTriggerContentUri(
+                    JobInfo.TriggerContentUri(
+                        Settings.System.getUriFor(Settings.System.SCREEN_OFF_TIMEOUT),
+                        JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS,
+                    ),
+                )
+                .setTriggerContentUpdateDelay(60L)
+                .setTriggerContentMaxDelay(350L)
+
+            scheduler.schedule(builder.build())
+        }
+
+        fun scheduleBoostCalmReset(context: Context, delayMs: Long = 4200L) {
+            val app = context.applicationContext
+            val scheduler = app.getSystemService(JobScheduler::class.java) ?: return
+            scheduler.cancel(JOB_BOOST_CALM_RESET)
+            val job = JobInfo.Builder(
+                JOB_BOOST_CALM_RESET,
+                ComponentName(app, WidgetSyncJobService::class.java),
+            )
+                .setMinimumLatency(delayMs.coerceAtLeast(1000L))
+                .setOverrideDeadline(delayMs.coerceAtLeast(1000L) + 1500L)
+                .build()
+            scheduler.schedule(job)
         }
 
         fun syncWeatherSchedule(context: Context) {

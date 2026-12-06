@@ -5,13 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Typeface
-import androidx.core.graphics.ColorUtils
 import com.abdulw2840.customwidgets.R
 import com.abdulw2840.customwidgets.prefs.WidgetPrefs
-import com.abdulw2840.customwidgets.widgets.WidgetMaterialYouPalette
+import com.abdulw2840.customwidgets.widgets.WidgetCanvasUtils
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
 import kotlin.math.min
@@ -31,7 +27,7 @@ object WeatherPillRenderer {
         animT: Float = 1f,
         refreshSweep: Float = 0f,
         pressScale: Float = 1f,
-        maxDimPx: Int = 1100,
+        maxDimPx: Int = 960,
     ): Bitmap {
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -45,48 +41,28 @@ object WeatherPillRenderer {
 
         val bitmap = Bitmap.createBitmap(bounds.widthPx, bounds.heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        val scratch = WidgetCanvasUtils.scratch()
 
-        val padH = 3f * d
-        val maxPillH = min(h - 4f * d, 58f * d)
-        val maxPillW = (w - padH * 2f).coerceAtLeast(32f * d)
-        val pillH = min(maxPillH, maxPillW / 2.65f).coerceAtLeast(30f * d)
-        val pillW = min(maxPillW, pillH * 3.22f).coerceAtLeast(pillH * 2.55f)
-        val left = (w - pillW) / 2f
-        val top = (h - pillH) / 2f
-        val pillRect = RectF(left, top, left + pillW, top + pillH)
+        val pillRect = WidgetCanvasUtils.computePillRect(
+            w = w,
+            h = h,
+            d = d,
+            padH = 3f * d,
+            maxPillHDp = 58f,
+            maxWidthRatio = 3.22f,
+            minWidthRatio = 2.55f,
+            outRect = scratch.rectA,
+        )
+        val pillH = pillRect.height()
 
-        val isDark = WidgetMaterialYouPalette.isNightMode(context)
-        val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
-            WidgetMaterialYouPalette.resolve(context, isDark)
-        } else {
-            null
-        }
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val isDark = surface.isDark
+        val palette = surface.palette
 
         canvas.save()
         canvas.scale(pressScale, pressScale, pillRect.centerX(), pillRect.centerY())
 
-        val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = when {
-                palette != null -> palette.surface
-                isDark -> Color.rgb(24, 25, 29)
-                else -> Color.rgb(244, 245, 247)
-            }
-        }
-        val pillStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * d
-            color = when {
-                palette != null ->
-                    ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
-                isDark -> Color.argb(46, 255, 255, 255)
-                else -> Color.argb(30, 0, 0, 0)
-            }
-        }
-
-        val cornerRadius = pillH / 2f
-        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillBgPaint)
-        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillStrokePaint)
+        WidgetCanvasUtils.drawRoundedSurface(canvas, pillRect, pillH / 2f, surface, d, scratch)
 
         val city = WidgetPrefs.getWeatherCity(context)
         val hasCity = city.isNotEmpty()
@@ -105,31 +81,23 @@ object WeatherPillRenderer {
         val iconTextGap = 12f * d
         val cy = pillRect.centerY()
 
-        val tempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            textAlign = Paint.Align.LEFT
-            textSize = pillH * 0.30f
-            color = when {
-                palette != null -> palette.onSurface
-                isDark -> Color.rgb(240, 242, 246)
-                else -> Color.rgb(24, 26, 30)
-            }
-        }
+        val tempPaint = scratch.textPaint
+        tempPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        tempPaint.textAlign = Paint.Align.LEFT
+        tempPaint.textSize = pillH * 0.30f
+        tempPaint.color = surface.primaryText
+
         val conditionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            typeface = WidgetCanvasUtils.SANS_REGULAR
             textAlign = Paint.Align.LEFT
             textSize = pillH * 0.21f
-            color = when {
-                palette != null -> palette.onSurfaceVariant
-                isDark -> Color.rgb(174, 180, 192)
-                else -> Color.rgb(92, 99, 112)
-            }
+            color = surface.secondaryText
         }
 
         val maxContentWidth = (pillRect.width() - innerPad * 2f)
             .coerceAtLeast(iconSize + iconTextGap + 24f * d)
         val textMaxWidth = (maxContentWidth - iconSize - iconTextGap).coerceAtLeast(24f * d)
-        val fittedCondition = fitTextWithEllipsis(conditionText, conditionPaint, textMaxWidth)
+        val fittedCondition = WidgetCanvasUtils.fitTextWithEllipsis(conditionText, conditionPaint, textMaxWidth)
         val textBlockWidth = min(
             textMaxWidth,
             maxOf(tempPaint.measureText(tempText), conditionPaint.measureText(fittedCondition)),
@@ -139,12 +107,8 @@ object WeatherPillRenderer {
         val iconCx = contentLeft + iconSize / 2f
         val textStart = contentLeft + iconSize + iconTextGap
 
-        val iconFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val iconStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
+        scratch.strokePaint.pathEffect = null
+        scratch.fillPaint.shader = null
         WeatherCanvasRenderer.drawWeatherGlyph(
             canvas = canvas,
             cx = iconCx,
@@ -157,10 +121,10 @@ object WeatherPillRenderer {
             palette = palette,
             animT = animT,
             density = d,
-            iconFillPaint = iconFillPaint,
-            iconStrokePaint = iconStrokePaint,
-            arcRect = RectF(),
-            shapePath = Path(),
+            iconFillPaint = scratch.fillPaint,
+            iconStrokePaint = scratch.strokePaint,
+            arcRect = scratch.rectB,
+            shapePath = scratch.path,
         )
 
         val tempFm = tempPaint.fontMetrics
@@ -178,24 +142,14 @@ object WeatherPillRenderer {
             val spinR = 4.5f * d
             val spinCx = pillRect.right - innerPad * 0.72f
             val spinCy = pillRect.top + pillH * 0.32f
-            val spinnerRect = RectF(spinCx - spinR, spinCy - spinR, spinCx + spinR, spinCy + spinR)
-            iconStrokePaint.strokeWidth = 1.6f * d
-            iconStrokePaint.color =
+            scratch.rectB.set(spinCx - spinR, spinCy - spinR, spinCx + spinR, spinCy + spinR)
+            scratch.strokePaint.strokeWidth = 1.6f * d
+            scratch.strokePaint.color =
                 palette?.primary ?: if (isDark) Color.WHITE else Color.rgb(36, 98, 224)
-            canvas.drawArc(spinnerRect, refreshSweep, 240f, false, iconStrokePaint)
+            canvas.drawArc(scratch.rectB, refreshSweep, 240f, false, scratch.strokePaint)
         }
 
         canvas.restore()
         return bitmap
-    }
-
-    private fun fitTextWithEllipsis(text: String, paint: Paint, maxWidth: Float): String {
-        if (paint.measureText(text) <= maxWidth) return text
-        val ellipsis = "..."
-        var end = text.length
-        while (end > 1 && paint.measureText(text.substring(0, end) + ellipsis) > maxWidth) {
-            end--
-        }
-        return if (end <= 1) text.take(1) + ellipsis else text.substring(0, end) + ellipsis
     }
 }
