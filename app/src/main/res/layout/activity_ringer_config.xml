@@ -73,11 +73,19 @@
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_verify_root"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/perm_try_root" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_dnd_access"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/ringer_grant_dnd" />
 
             <com.google.android.material.button.MaterialButton

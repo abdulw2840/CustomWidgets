@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -13,6 +18,9 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.os.storage.action.MANAGE_STORAGE" />
         </intent>
     </queries>
 
@@ -186,6 +194,63 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <!-- 11. Boost & Clean (Color) -->
+        <receiver
+            android:name=".widgets.boost.BoostWidgetProvider"
+            android:exported="true"
+            android:label="@string/boost_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/boost_appwidget_info" />
+        </receiver>
+
+        <!-- 12. Boost & Clean (Monochrome) -->
+        <receiver
+            android:name=".widgets.boost.BoostMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/boost_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/boost_monochrome_appwidget_info" />
+        </receiver>
+
+        <!-- 13. Boost & Clean (Material You) -->
+        <receiver
+            android:name=".widgets.boost.BoostMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/boost_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/boost_material_you_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.boost.BoostActionReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".widgets.boost.BoostConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".widgets.PermissionPromptActivity"
+            android:exported="false"
+            android:theme="@style/Theme.CustomWidgets.Dialog" />
 
         <service
             android:name=".sync.WidgetSyncJobService"

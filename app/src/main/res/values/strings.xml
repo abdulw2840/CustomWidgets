@@ -20,10 +20,44 @@
     <string name="ringer_theme_light">Light</string>
     <string name="ringer_theme_dark">Dark</string>
     <string name="ringer_config_haptics">Haptic feedback on tap</string>
-    <string name="ringer_config_root_status">Root Silent without DND: %1$s</string>
-    <string name="ringer_root_granted">Ready (root available)</string>
-    <string name="ringer_root_unavailable">Not granted yet (will prompt on Silent tap or use DND access)</string>
+    <string name="ringer_config_root_status">Silent mode backend: %1$s</string>
+    <string name="ringer_root_granted">Root (Silent without DND)</string>
+    <string name="ringer_dnd_granted_status">DND Policy Access (non-root)</string>
+    <string name="ringer_root_unavailable">Needs DND Policy Access or Root</string>
     <string name="ringer_grant_dnd">Open DND policy access</string>
+
+    <!-- Permission Prompt Strings -->
+    <string name="perm_ringer_title">Allow Silent Mode Access</string>
+    <string name="perm_ringer_body">Android requires Do Not Disturb policy access to switch to Silent mode without root (or grant Root in KernelSU/Magisk to enter Silent without turning on DND).</string>
+    <string name="perm_ringer_allow_dnd">Allow DND Policy Access</string>
+    <string name="perm_try_root">Grant / Verify Root</string>
+    <string name="perm_root_denied">Root not granted or unavailable</string>
+    <string name="perm_settings_unavailable">Unable to open system settings screen</string>
+
+    <string name="perm_boost_title">Boost &amp; Junk Clean Access</string>
+    <string name="perm_boost_body">With Root, this widget trims all app caches, clears junk, kills background tasks, and drops VM caches in 1 tap.\n\nWithout Root, grant Usage Access for smarter background trimming, or use Android Storage Cleaner.</string>
+    <string name="perm_boost_grant_usage">Grant Usage Access</string>
+    <string name="perm_boost_storage_cleaner">Open Storage Cleaner</string>
+    <string name="perm_boost_basic_only">Use basic RAM trim only</string>
+
+    <!-- Boost & Clean Widgets -->
+    <string name="boost_widget_label">Boost &amp; Clean</string>
+    <string name="boost_widget_description">Clear app caches, free RAM, and boost performance (Color)</string>
+    <string name="boost_monochrome_widget_label">Boost &amp; Clean (Monochrome)</string>
+    <string name="boost_monochrome_widget_description">Monochrome memory and junk cleaner widget</string>
+    <string name="boost_material_you_widget_label">Boost &amp; Clean (Material You)</string>
+    <string name="boost_material_you_widget_description">Material You dynamic memory and junk cleaner widget</string>
+    <string name="boost_config_title">Boost &amp; Clean Settings</string>
+    <string name="boost_cleaning">Cleaning…</string>
+    <string name="boost_freed_label">Freed %1$s</string>
+    <string name="boost_trimmed_apps">Trimmed %1$d apps</string>
+    <string name="boost_optimized">Optimized</string>
+    <string name="boost_toast_freed">%1$s • Memory boosted</string>
+    <string name="boost_card_header">Memory &amp; Cache</string>
+    <string name="boost_action_label">Boost &amp; Clean</string>
+    <string name="boost_status_root">Mode: Root Deep Clean (pm trim-caches + /cache + drop_caches)</string>
+    <string name="boost_status_usage">Mode: Non-Root Usage Access + RAM Trim</string>
+    <string name="boost_status_standard">Mode: Non-Root Basic RAM Trim (grant Usage Access or Root for deeper clean)</string>
 
     <!-- Dynamic Weather Pill & Square Forecast Widgets -->
     <string name="weather_widget_label">Weather</string>

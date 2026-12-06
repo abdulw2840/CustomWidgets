@@ -15,6 +15,22 @@ object WidgetPrefs {
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    // --- Root / Permission Cache ---
+
+    fun wasRootKnownGranted(context: Context): Boolean =
+        prefs(context).getBoolean("root_known_granted", false)
+
+    fun setRootKnownGranted(context: Context, granted: Boolean) {
+        prefs(context).edit().putBoolean("root_known_granted", granted).apply()
+    }
+
+    fun isBoostNonRootPromptDismissed(context: Context): Boolean =
+        prefs(context).getBoolean("boost_non_root_prompt_dismissed", false)
+
+    fun setBoostNonRootPromptDismissed(context: Context, dismissed: Boolean) {
+        prefs(context).edit().putBoolean("boost_non_root_prompt_dismissed", dismissed).apply()
+    }
+
     // --- Ringer Mode Widgets ---
 
     fun getRingerTheme(context: Context): Int =
@@ -124,6 +140,21 @@ object WidgetPrefs {
             .putString("weather_cached_feels_like", feelsLike)
             .putString("weather_cached_humidity", humidity)
             .putString("weather_cached_forecast", forecastEncoded)
+            .apply()
+    }
+
+    // --- Boost & Clean Widgets ---
+
+    fun getBoostLastStatus(context: Context): String =
+        prefs(context).getString("boost_last_status", "").orEmpty()
+
+    fun getBoostLastTimestamp(context: Context): Long =
+        prefs(context).getLong("boost_last_timestamp", 0L)
+
+    fun saveBoostSummary(context: Context, summary: String, timestampMs: Long) {
+        prefs(context).edit()
+            .putString("boost_last_status", summary)
+            .putLong("boost_last_timestamp", timestampMs)
             .apply()
     }
 }

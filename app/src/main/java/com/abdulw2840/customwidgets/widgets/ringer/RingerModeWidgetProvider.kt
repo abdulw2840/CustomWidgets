@@ -1,5 +1,6 @@
 package com.abdulw2840.customwidgets.widgets.ringer
 
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -9,7 +10,10 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.RemoteViews
 import com.abdulw2840.customwidgets.R
+import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.root.RootRingerManager
 import com.abdulw2840.customwidgets.sync.WidgetSyncJobService
+import com.abdulw2840.customwidgets.widgets.PermissionPromptActivity
 import com.abdulw2840.customwidgets.widgets.WidgetSizeUtils
 import com.abdulw2840.customwidgets.widgets.WidgetThemeStyle
 
@@ -77,15 +81,36 @@ abstract class BaseRingerModeWidgetProvider(
             }
         }
 
-        fun updateAllActive(context: Context, overrideIndex: Int? = null) {
+        fun updateAllActive(
+            context: Context,
+            overrideIndex: Int? = null,
+            thumbPos: Float? = null,
+            thumbScale: Float = 1f,
+            iconAnimProgress: Float = 1f,
+            maxDimPx: Int = 1100,
+        ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
             val index = overrideIndex ?: RingerModeController.getCurrentIndex(app)
+            val pos = thumbPos ?: index.toFloat()
             ALL_PROVIDERS.forEach { (cls, style) ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, cls))
                 ids.forEach { id ->
                     val options = manager.getAppWidgetOptions(id)
-                    manager.updateAppWidget(id, buildRemoteViews(app, id, style, options, index))
+                    manager.updateAppWidget(
+                        id,
+                        buildRemoteViews(
+                            context = app,
+                            widgetId = id,
+                            themeStyle = style,
+                            options = options,
+                            activeIndex = index,
+                            thumbPos = pos,
+                            thumbScale = thumbScale,
+                            iconAnimProgress = iconAnimProgress,
+                            maxDimPx = maxDimPx,
+                        ),
+                    )
                 }
             }
         }
@@ -96,6 +121,10 @@ abstract class BaseRingerModeWidgetProvider(
             themeStyle: WidgetThemeStyle,
             options: Bundle?,
             activeIndex: Int,
+            thumbPos: Float = activeIndex.toFloat(),
+            thumbScale: Float = 1f,
+            iconAnimProgress: Float = 1f,
+            maxDimPx: Int = 1100,
         ): RemoteViews {
             val (boxWidthDp, boxHeightDp) = WidgetSizeUtils.resolveBoxDp(
                 context = context,
@@ -109,6 +138,10 @@ abstract class BaseRingerModeWidgetProvider(
                 activeIndex = activeIndex,
                 boxWidthDp = boxWidthDp,
                 boxHeightDp = boxHeightDp,
+                thumbPos = thumbPos,
+                thumbScale = thumbScale,
+                iconAnimProgress = iconAnimProgress,
+                maxDimPx = maxDimPx,
             )
 
             val views = RemoteViews(context.packageName, R.layout.ringer_mode_widget)
@@ -121,10 +154,26 @@ abstract class BaseRingerModeWidgetProvider(
                 rendered.pillBottomPadPx,
             )
 
-            views.setOnClickPendingIntent(
-                R.id.btn_ringer_silent,
-                clickIntent(context, ACTION_SET_SILENT, widgetId * 10 + 1),
-            )
+            val nm = context.getSystemService(NotificationManager::class.java)
+            val hasDndPolicy = nm?.isNotificationPolicyAccessGranted == true
+            val hasRoot = WidgetPrefs.wasRootKnownGranted(context) ||
+                RootRingerManager.get(context).getCachedRootState() == true
+
+            val silentPi = if (!hasDndPolicy && !hasRoot) {
+                PendingIntent.getActivity(
+                    context,
+                    widgetId * 10 + 1,
+                    PermissionPromptActivity.createIntent(
+                        context,
+                        PermissionPromptActivity.MODE_RINGER_DND,
+                    ),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            } else {
+                clickIntent(context, ACTION_SET_SILENT, widgetId * 10 + 1)
+            }
+
+            views.setOnClickPendingIntent(R.id.btn_ringer_silent, silentPi)
             views.setOnClickPendingIntent(
                 R.id.btn_ringer_vibrate,
                 clickIntent(context, ACTION_SET_VIBRATE, widgetId * 10 + 2),

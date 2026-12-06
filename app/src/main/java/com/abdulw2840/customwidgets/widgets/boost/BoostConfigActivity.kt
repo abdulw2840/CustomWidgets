@@ -1,0 +1,107 @@
+package com.abdulw2840.customwidgets.widgets.boost
+
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.RadioGroup
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import com.abdulw2840.customwidgets.R
+import com.abdulw2840.customwidgets.prefs.WidgetPrefs
+import com.abdulw2840.customwidgets.root.RootRingerManager
+import com.abdulw2840.customwidgets.widgets.PermissionPromptActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** Boost & Clean widget configuration reachable via Launcher Widget Settings. */
+class BoostConfigActivity : AppCompatActivity() {
+
+    private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private val uiJob = Job()
+    private val uiScope = CoroutineScope(uiJob + Dispatchers.Main.immediate)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setResult(RESULT_CANCELED)
+        appWidgetId = intent?.extras?.getInt(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID,
+        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        setContentView(R.layout.activity_boost_config)
+
+        val rgTheme = findViewById<RadioGroup>(R.id.rg_boost_theme)
+        when (WidgetPrefs.getRingerTheme(this)) {
+            WidgetPrefs.THEME_LIGHT -> rgTheme.check(R.id.rb_boost_light)
+            WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_boost_dark)
+            else -> rgTheme.check(R.id.rb_boost_auto)
+        }
+
+        val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_boost_haptics)
+        switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
+
+        val tvStatus = findViewById<TextView>(R.id.tv_boost_mode_status)
+        fun updateStatus() {
+            val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
+                RootRingerManager.get(this).getCachedRootState() == true
+            val usage = PermissionPromptActivity.hasUsageStatsPermission(this)
+            tvStatus.text = when {
+                rootKnown -> getString(R.string.boost_status_root)
+                usage -> getString(R.string.boost_status_usage)
+                else -> getString(R.string.boost_status_standard)
+            }
+        }
+        updateStatus()
+
+        findViewById<MaterialButton>(R.id.btn_boost_verify_root).setOnClickListener {
+            uiScope.launch {
+                RootRingerManager.get(this@BoostConfigActivity).requestOrCheckRoot()
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    updateStatus()
+                    BaseBoostWidgetProvider.updateAllActive(this@BoostConfigActivity)
+                }
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_boost_usage_access).setOnClickListener {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_boost_save).setOnClickListener {
+            val mode = when (rgTheme.checkedRadioButtonId) {
+                R.id.rb_boost_light -> WidgetPrefs.THEME_LIGHT
+                R.id.rb_boost_dark -> WidgetPrefs.THEME_DARK
+                else -> WidgetPrefs.THEME_AUTO
+            }
+            WidgetPrefs.setRingerTheme(this, mode)
+            WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+
+            BaseBoostWidgetProvider.updateAllActive(this)
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                setResult(
+                    RESULT_OK,
+                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                )
+            }
+            finish()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        BaseBoostWidgetProvider.updateAllActive(this)
+    }
+
+    override fun onDestroy() {
+        uiJob.cancel()
+        super.onDestroy()
+    }
+}

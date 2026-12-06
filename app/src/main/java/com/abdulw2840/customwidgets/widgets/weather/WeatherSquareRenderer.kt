@@ -33,6 +33,10 @@ object WeatherSquareRenderer {
         boxWidthDp: Float,
         boxHeightDp: Float,
         isRefreshing: Boolean = false,
+        animT: Float = 1f,
+        refreshAngle: Float = 0f,
+        pressScale: Float = 1f,
+        maxDimPx: Int = 1100,
     ): Bitmap {
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -40,6 +44,7 @@ object WeatherSquareRenderer {
             boxHeightDp = boxHeightDp,
             minWidthDp = 110f,
             minHeightDp = 110f,
+            maxDimPx = maxDimPx,
         )
         val w = bounds.widthPx.toFloat()
         val h = bounds.heightPx.toFloat()
@@ -83,8 +88,12 @@ object WeatherSquareRenderer {
         }
         val forceLightOnDarkBg = themeStyle == WidgetThemeStyle.COLOR
 
+        canvas.save()
+        canvas.scale(pressScale, pressScale, cardRect.centerX(), cardRect.centerY())
+
         val cornerRadius = min(cw, ch) * 0.16f
-        val (bgTop, bgBottom, orbColor) = resolveBackgroundColors(themeStyle, isDark, palette, wmoCode, isDay)
+        val (bgTop, bgBottom, orbColor) =
+            resolveBackgroundColors(themeStyle, isDark, palette, wmoCode, isDay)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -103,7 +112,10 @@ object WeatherSquareRenderer {
             shader = RadialGradient(
                 orbCx, orbCy, orbR,
                 intArrayOf(
-                    ColorUtils.setAlphaComponent(orbColor, if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) 80 else 95),
+                    ColorUtils.setAlphaComponent(
+                        orbColor,
+                        if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) 80 else 95,
+                    ),
                     Color.TRANSPARENT,
                 ),
                 null,
@@ -116,7 +128,8 @@ object WeatherSquareRenderer {
             style = Paint.Style.STROKE
             strokeWidth = 1f * d
             color = when {
-                palette != null -> ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
+                palette != null ->
+                    ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
                 themeStyle == WidgetThemeStyle.COLOR -> Color.argb(56, 255, 255, 255)
                 isDark -> Color.argb(46, 255, 255, 255)
                 else -> Color.argb(30, 0, 0, 0)
@@ -148,7 +161,7 @@ object WeatherSquareRenderer {
         val arcRect = RectF()
         val shapePath = Path()
 
-        // 1. Header: location pin + city (left), refresh button pill (right)
+        // 1. Header
         val headerTop = cardRect.top + innerPad
         val headerH = 22f * d
         val headerCy = headerTop + headerH / 2f
@@ -175,6 +188,7 @@ object WeatherSquareRenderer {
             cy = refreshBtnRect.centerY(),
             r = refreshSize * 0.27f,
             color = palette?.onPrimaryContainer ?: primaryTextColor,
+            angleDeg = refreshAngle,
             density = d,
             iconFillPaint = iconFillPaint,
             iconStrokePaint = iconStrokePaint,
@@ -210,7 +224,7 @@ object WeatherSquareRenderer {
         }
         canvas.drawRoundRect(forecastCardRect, forecastH * 0.28f, forecastH * 0.28f, pillPaint)
 
-        // 3. Hero current temperature + condition + weather glyph
+        // 3. Hero current temp + condition + weather glyph
         val heroTop = headerTop + headerH + 4f * d
         val heroBottom = forecastCardRect.top - 6f * d
         val heroH = (heroBottom - heroTop).coerceAtLeast(36f * d)
@@ -228,6 +242,7 @@ object WeatherSquareRenderer {
             themeStyle = themeStyle,
             isDark = isDark,
             palette = palette,
+            animT = animT,
             density = d,
             iconFillPaint = iconFillPaint,
             iconStrokePaint = iconStrokePaint,
@@ -236,7 +251,8 @@ object WeatherSquareRenderer {
             forceLightOnDarkBg = forceLightOnDarkBg,
         )
 
-        val heroTextMaxW = (heroIconCx - heroIconSize * 0.58f - (cardRect.left + innerPad)).coerceAtLeast(40f * d)
+        val heroTextMaxW =
+            (heroIconCx - heroIconSize * 0.58f - (cardRect.left + innerPad)).coerceAtLeast(40f * d)
         val cleanTemp = tempText.removeSuffix("C").removeSuffix("F")
         val tempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -284,7 +300,7 @@ object WeatherSquareRenderer {
             )
         }
 
-        // 4. Populate forecast columns cleanly inside forecastCardRect
+        // 4. Forecast columns
         drawForecastStrip(
             canvas = canvas,
             rect = forecastCardRect,
@@ -305,6 +321,7 @@ object WeatherSquareRenderer {
             shapePath = shapePath,
         )
 
+        canvas.restore()
         return bitmap
     }
 
@@ -394,6 +411,7 @@ object WeatherSquareRenderer {
                 themeStyle = themeStyle,
                 isDark = isDark,
                 palette = palette,
+                animT = 1f,
                 density = density,
                 iconFillPaint = iconFillPaint,
                 iconStrokePaint = iconStrokePaint,
@@ -471,12 +489,15 @@ object WeatherSquareRenderer {
         cy: Float,
         r: Float,
         color: Int,
+        angleDeg: Float,
         density: Float,
         iconFillPaint: Paint,
         iconStrokePaint: Paint,
         arcRect: RectF,
         shapePath: Path,
     ) {
+        canvas.save()
+        canvas.rotate(angleDeg, cx, cy)
         iconStrokePaint.color = color
         iconStrokePaint.strokeWidth = 1.6f * density
         arcRect.set(cx - r, cy - r, cx + r, cy + r)
@@ -499,6 +520,7 @@ object WeatherSquareRenderer {
         shapePath.close()
         iconFillPaint.color = color
         canvas.drawPath(shapePath, iconFillPaint)
+        canvas.restore()
     }
 
     private fun fitText(text: String, paint: Paint, maxWidth: Float): String {

@@ -18,7 +18,7 @@ import kotlin.math.min
 
 /**
  * Renders the 2x1 Weather Pill widget onto an ARGB_8888 Bitmap matching Lawnchair experimental's
- * WeatherPillView across Color, Monochrome, and Material You variants.
+ * WeatherPillView across Color, Monochrome, and Material You variants with refresh motion.
  */
 object WeatherPillRenderer {
 
@@ -28,8 +28,17 @@ object WeatherPillRenderer {
         boxWidthDp: Float,
         boxHeightDp: Float,
         isRefreshing: Boolean = false,
+        animT: Float = 1f,
+        refreshSweep: Float = 0f,
+        pressScale: Float = 1f,
+        maxDimPx: Int = 1100,
     ): Bitmap {
-        val bounds = WidgetSizeUtils.computeCanvasBounds(context, boxWidthDp, boxHeightDp)
+        val bounds = WidgetSizeUtils.computeCanvasBounds(
+            context = context,
+            boxWidthDp = boxWidthDp,
+            boxHeightDp = boxHeightDp,
+            maxDimPx = maxDimPx,
+        )
         val w = bounds.widthPx.toFloat()
         val h = bounds.heightPx.toFloat()
         val d = bounds.density
@@ -52,6 +61,9 @@ object WeatherPillRenderer {
         } else {
             null
         }
+
+        canvas.save()
+        canvas.scale(pressScale, pressScale, pillRect.centerX(), pillRect.centerY())
 
         val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -143,6 +155,7 @@ object WeatherPillRenderer {
             themeStyle = themeStyle,
             isDark = isDark,
             palette = palette,
+            animT = animT,
             density = d,
             iconFillPaint = iconFillPaint,
             iconStrokePaint = iconStrokePaint,
@@ -160,6 +173,19 @@ object WeatherPillRenderer {
 
         canvas.drawText(tempText, textStart, textTop - tempFm.ascent, tempPaint)
         canvas.drawText(fittedCondition, textStart, textTop + tempH + lineGap - condFm.ascent, conditionPaint)
+
+        if (isRefreshing) {
+            val spinR = 4.5f * d
+            val spinCx = pillRect.right - innerPad * 0.72f
+            val spinCy = pillRect.top + pillH * 0.32f
+            val spinnerRect = RectF(spinCx - spinR, spinCy - spinR, spinCx + spinR, spinCy + spinR)
+            iconStrokePaint.strokeWidth = 1.6f * d
+            iconStrokePaint.color =
+                palette?.primary ?: if (isDark) Color.WHITE else Color.rgb(36, 98, 224)
+            canvas.drawArc(spinnerRect, refreshSweep, 240f, false, iconStrokePaint)
+        }
+
+        canvas.restore()
         return bitmap
     }
 

@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
 import com.abdulw2840.customwidgets.sync.WidgetSyncJobService
+import com.abdulw2840.customwidgets.widgets.boost.BaseBoostWidgetProvider
 import com.abdulw2840.customwidgets.widgets.ringer.BaseRingerModeWidgetProvider
 import com.abdulw2840.customwidgets.widgets.weather.WeatherWidgetUpdater
 
@@ -27,6 +28,7 @@ class CustomWidgetsApp : Application() {
                 Intent.ACTION_CONFIGURATION_CHANGED -> {
                     BaseRingerModeWidgetProvider.updateAllActive(context)
                     WeatherWidgetUpdater.renderAllCached(context)
+                    BaseBoostWidgetProvider.updateAllActive(context)
                 }
             }
         }
