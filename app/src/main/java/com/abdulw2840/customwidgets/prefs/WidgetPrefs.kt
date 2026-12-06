@@ -12,6 +12,9 @@ object WidgetPrefs {
     const val THEME_LIGHT = 1
     const val THEME_DARK = 2
 
+    const val BOOST_SHAPE_AUTO = 0
+    const val BOOST_SHAPE_CIRCLE = 1
+
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -156,5 +159,12 @@ object WidgetPrefs {
             .putString("boost_last_status", summary)
             .putLong("boost_last_timestamp", timestampMs)
             .apply()
+    }
+
+    fun getBoostShape(context: Context): Int =
+        prefs(context).getInt("boost_shape_mode", BOOST_SHAPE_AUTO)
+
+    fun setBoostShape(context: Context, shape: Int) {
+        prefs(context).edit().putInt("boost_shape_mode", shape).apply()
     }
 }

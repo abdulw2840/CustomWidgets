@@ -55,6 +55,9 @@
     <string name="boost_toast_freed">%1$s • Memory boosted</string>
     <string name="boost_card_header">Memory &amp; Cache</string>
     <string name="boost_action_label">Boost &amp; Clean</string>
+    <string name="boost_config_shape">Shape</string>
+    <string name="boost_shape_auto">Auto (Pill / Card)</string>
+    <string name="boost_shape_circle">Circle</string>
     <string name="boost_status_root">Mode: Root Deep Clean (pm trim-caches + /cache + drop_caches)</string>
     <string name="boost_status_usage">Mode: Non-Root Usage Access + RAM Trim</string>
     <string name="boost_status_standard">Mode: Non-Root Basic RAM Trim (grant Usage Access or Root for deeper clean)</string>

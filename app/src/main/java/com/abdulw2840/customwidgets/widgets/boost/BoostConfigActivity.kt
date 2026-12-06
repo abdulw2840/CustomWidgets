@@ -36,6 +36,15 @@ class BoostConfigActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_boost_config)
 
+        val rgShape = findViewById<RadioGroup>(R.id.rg_boost_shape)
+        rgShape.check(
+            if (WidgetPrefs.getBoostShape(this) == WidgetPrefs.BOOST_SHAPE_CIRCLE) {
+                R.id.rb_shape_circle
+            } else {
+                R.id.rb_shape_auto
+            },
+        )
+
         val rgTheme = findViewById<RadioGroup>(R.id.rg_boost_theme)
         when (WidgetPrefs.getRingerTheme(this)) {
             WidgetPrefs.THEME_LIGHT -> rgTheme.check(R.id.rb_boost_light)
@@ -76,6 +85,13 @@ class BoostConfigActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.btn_boost_save).setOnClickListener {
+            val shape = if (rgShape.checkedRadioButtonId == R.id.rb_shape_circle) {
+                WidgetPrefs.BOOST_SHAPE_CIRCLE
+            } else {
+                WidgetPrefs.BOOST_SHAPE_AUTO
+            }
+            WidgetPrefs.setBoostShape(this, shape)
+
             val mode = when (rgTheme.checkedRadioButtonId) {
                 R.id.rb_boost_light -> WidgetPrefs.THEME_LIGHT
                 R.id.rb_boost_dark -> WidgetPrefs.THEME_DARK
