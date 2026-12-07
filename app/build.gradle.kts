@@ -16,15 +16,15 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.abdulw2840.customwidgets"
+    namespace = "com.customwidgets.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.abdulw2840.customwidgets"
+        applicationId = "com.customwidgets.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.6.1"
+        versionCode = 10
+        versionName = "1.7.0"
         vectorDrawables.useSupportLibrary = true
     }
 
