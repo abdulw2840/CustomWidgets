@@ -519,7 +519,7 @@ object FocusTimerRenderer {
             canvas.drawRoundRect(playRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
         }
         val glyphOnAccent = surface.palette?.onPrimary
-            ?: if (surface.isDark && themeStyle == WidgetThemeStyle.MONOCHROME) Color.rgb(20, 22, 26) else Color.WHITE
+            ?: if (ColorUtils.calculateLuminance(playFill) > 0.55) Color.rgb(20, 22, 26) else Color.WHITE
 
         // Icon + Label inside Start/Pause pill
         val btnGlyphSize = btnH * 0.46f
@@ -640,13 +640,12 @@ object FocusTimerRenderer {
     private fun resolveAccent(
         state: FocusTimerController.FocusState,
         themeStyle: WidgetThemeStyle,
-        isDark: Boolean,
-        palette: WidgetMaterialYouPalette?,
+        surface: WidgetCanvasUtils.SurfaceColors,
     ): Int {
         if (themeStyle == WidgetThemeStyle.MONOCHROME) {
-            return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+            return if (surface.isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
         }
-        if (palette != null) {
+        surface.palette?.let { palette ->
             return if (state.isBreakPhase) palette.secondary else palette.primary
         }
         return if (state.isBreakPhase) Color.rgb(46, 158, 91) else Color.rgb(215, 25, 33)
