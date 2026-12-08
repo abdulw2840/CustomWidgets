@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.widgets.WidgetRenderExecutor
+import com.customwidgets.app.widgets.WidgetThemeStyle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -75,9 +76,22 @@ class DesignerClockConfigActivity : AppCompatActivity() {
         val btnCircleCity = findViewById<MaterialButton>(R.id.btn_dc_circle_city)
 
         val rgTheme = findViewById<RadioGroup>(R.id.rg_dc_theme)
+        val sliderPadding = findViewById<Slider>(R.id.slider_dc_padding)
+        val tvPaddingDp = findViewById<TextView>(R.id.tv_dc_padding_dp)
+        val pureM3Notice = findViewById<TextView>(R.id.tv_dc_pure_m3_notice)
+        val opacitySection = findViewById<LinearLayout>(R.id.layout_dc_opacity_section)
         val sliderOpacity = findViewById<Slider>(R.id.slider_dc_opacity)
         val tvOpacityPct = findViewById<TextView>(R.id.tv_dc_opacity_pct)
         val rgContrast = findViewById<RadioGroup>(R.id.rg_dc_contrast)
+
+        val isPureM3 = WidgetPrefs.resolveWidgetThemeStyle(this, appWidgetId) == WidgetThemeStyle.MATERIAL_YOU
+        if (isPureM3) {
+            pureM3Notice.visibility = View.VISIBLE
+            opacitySection.visibility = View.GONE
+        } else {
+            pureM3Notice.visibility = View.GONE
+            opacitySection.visibility = View.VISIBLE
+        }
 
         // Restore initial state
         when (WidgetPrefs.getDesignerClockMode(this, appWidgetId)) {
@@ -114,7 +128,11 @@ class DesignerClockConfigActivity : AppCompatActivity() {
             else -> rgTheme.check(R.id.rb_dc_theme_auto)
         }
 
-        val initialOpacity = WidgetPrefs.getDesignerClockBgOpacityPct(this, appWidgetId)
+        val initialPadding = WidgetPrefs.getDesignerClockContentPaddingDp(this, appWidgetId)
+        sliderPadding.value = initialPadding.toFloat()
+        tvPaddingDp.text = getString(R.string.dc_padding_value_dp, initialPadding)
+
+        val initialOpacity = if (isPureM3) 100 else WidgetPrefs.getDesignerClockBgOpacityPct(this, appWidgetId)
         sliderOpacity.value = initialOpacity.toFloat()
         tvOpacityPct.text = getString(R.string.surface_opacity_value_pct, initialOpacity)
 
@@ -157,11 +175,10 @@ class DesignerClockConfigActivity : AppCompatActivity() {
 
             val isCircle = rgShape.checkedRadioButtonId == R.id.rb_dc_circle
             previewCard.radius = resources.displayMetrics.density * if (isCircle) 56f else 22f
-            previewCard.setCardBackgroundColor(
-                previewCard.cardBackgroundColor.withAlpha(
-                    (25 + (sliderOpacity.value / 100f) * 230f).roundToInt().coerceIn(25, 255),
-                ),
-            )
+            val alphaVal = if (isPureM3) 255 else (25 + (sliderOpacity.value / 100f) * 230f).roundToInt().coerceIn(25, 255)
+            previewCard.setCardBackgroundColor(previewCard.cardBackgroundColor.withAlpha(alphaVal))
+            val prevPadPx = (sliderPadding.value * resources.displayMetrics.density).roundToInt()
+            previewCard.setContentPadding(prevPadPx, prevPadPx, prevPadPx, prevPadPx)
 
             val modeId = rgMode.checkedRadioButtonId
             val modeLabel = when (modeId) {
@@ -190,16 +207,14 @@ class DesignerClockConfigActivity : AppCompatActivity() {
             val fmtId = rgFormat.checkedRadioButtonId
             val is24 = fmtId == R.id.rb_dc_fmt_24h ||
                 (fmtId == R.id.rb_dc_fmt_auto && android.text.format.DateFormat.is24HourFormat(this))
-            val useSec = switchSeconds.isChecked && modeId != R.id.rb_dc_analog
             val useAmPm = switchAmPm.isChecked && !is24
             val timePattern = buildString {
                 append(if (is24) "HH:mm" else "h:mm")
-                if (useSec) append(":ss")
                 if (useAmPm) append(" a")
             }
             val formattedTime = SimpleDateFormat(timePattern, Locale.getDefault()).format(now)
             tvPreviewTime.text = if (modeId == R.id.rb_dc_analog) {
-                if (switchSeconds.isChecked) "Dial + Seconds • $formattedTime" else "Analog Dial • $formattedTime"
+                if (switchSeconds.isChecked) "Dial + Live Seconds • $formattedTime" else "Analog Dial • $formattedTime"
             } else {
                 formattedTime
             }
@@ -231,6 +246,12 @@ class DesignerClockConfigActivity : AppCompatActivity() {
         switchMonth.setOnCheckedChangeListener { _, _ -> refreshPreview() }
         switchSeconds.setOnCheckedChangeListener { _, _ -> refreshPreview() }
         switchCity.setOnCheckedChangeListener { _, _ -> refreshPreview() }
+
+        sliderPadding.addOnChangeListener { _, value, _ ->
+            val dp = value.roundToInt().coerceIn(2, 24)
+            tvPaddingDp.text = getString(R.string.dc_padding_value_dp, dp)
+            refreshPreview()
+        }
 
         sliderOpacity.addOnChangeListener { _, value, _ ->
             val pct = value.roundToInt().coerceIn(0, 100)
@@ -300,7 +321,8 @@ class DesignerClockConfigActivity : AppCompatActivity() {
                 R.id.rb_dc_contrast_dark -> WidgetPrefs.TEXT_CONTRAST_DARK
                 else -> WidgetPrefs.TEXT_CONTRAST_AUTO
             }
-            val opacityPct = sliderOpacity.value.roundToInt().coerceIn(0, 100)
+            val opacityPct = if (isPureM3) 100 else sliderOpacity.value.roundToInt().coerceIn(0, 100)
+            val contentPaddingDp = sliderPadding.value.roundToInt().coerceIn(2, 24)
 
             WidgetPrefs.saveDesignerClockConfig(
                 context = this,
@@ -315,10 +337,11 @@ class DesignerClockConfigActivity : AppCompatActivity() {
                 showMonth = switchMonth.isChecked,
                 showSeconds = switchSeconds.isChecked,
                 showCity = switchCity.isChecked,
+                contentPaddingDp = contentPaddingDp,
                 worldCities = selectedWorldCities,
                 circleZone = selectedCircleZone,
                 bgOpacityPct = opacityPct,
-                textContrast = contrastMode,
+                textContrast = if (isPureM3) WidgetPrefs.TEXT_CONTRAST_AUTO else contrastMode,
             )
 
             WidgetRenderExecutor.launchRender {

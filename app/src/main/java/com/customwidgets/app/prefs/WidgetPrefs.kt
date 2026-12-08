@@ -520,8 +520,14 @@ object WidgetPrefs {
 
     fun isDesignerClockShowSeconds(context: Context, widgetId: Int = -1): Boolean {
         val sp = prefs(context)
-        val def = sp.getBoolean("dc_show_seconds", false)
+        val def = sp.getBoolean("dc_show_seconds", true)
         return if (widgetId > 0) sp.getBoolean(dcKey("dc_show_seconds", widgetId), def) else def
+    }
+
+    fun getDesignerClockContentPaddingDp(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val def = sp.getInt("dc_content_padding_dp", 8).coerceIn(2, 24)
+        return if (widgetId > 0) sp.getInt(dcKey("dc_content_padding_dp", widgetId), def).coerceIn(2, 24) else def
     }
 
     fun isDesignerClockShowCity(context: Context, widgetId: Int = -1): Boolean {
@@ -568,12 +574,14 @@ object WidgetPrefs {
         showMonth: Boolean,
         showSeconds: Boolean,
         showCity: Boolean,
+        contentPaddingDp: Int,
         worldCities: List<String>,
         circleZone: String,
         bgOpacityPct: Int,
         textContrast: Int,
     ) {
         val clampedOpacity = bgOpacityPct.coerceIn(0, 100)
+        val clampedPad = contentPaddingDp.coerceIn(2, 24)
         val cleanCities = worldCities.distinct().take(4).ifEmpty { listOf("LOCAL", "America/New_York") }
             .joinToString("|")
         val cleanCircleZone = circleZone.ifBlank { "America/New_York" }
@@ -588,6 +596,7 @@ object WidgetPrefs {
             putBoolean("dc_show_month", showMonth)
             putBoolean("dc_show_seconds", showSeconds)
             putBoolean("dc_show_city", showCity)
+            putInt("dc_content_padding_dp", clampedPad)
             putString("dc_world_cities", cleanCities)
             putString("dc_circle_zone", cleanCircleZone)
             putInt("dc_default_opacity", clampedOpacity)
@@ -603,6 +612,7 @@ object WidgetPrefs {
                 putBoolean(dcKey("dc_show_month", widgetId), showMonth)
                 putBoolean(dcKey("dc_show_seconds", widgetId), showSeconds)
                 putBoolean(dcKey("dc_show_city", widgetId), showCity)
+                putInt(dcKey("dc_content_padding_dp", widgetId), clampedPad)
                 putString(dcKey("dc_world_cities", widgetId), cleanCities)
                 putString(dcKey("dc_circle_zone", widgetId), cleanCircleZone)
             }
@@ -632,6 +642,7 @@ object WidgetPrefs {
             .remove(dcKey("dc_show_month", widgetId))
             .remove(dcKey("dc_show_seconds", widgetId))
             .remove(dcKey("dc_show_city", widgetId))
+            .remove(dcKey("dc_content_padding_dp", widgetId))
             .remove(dcKey("dc_world_cities", widgetId))
             .remove(dcKey("dc_circle_zone", widgetId))
             .remove("surface_mode_id_$widgetId")

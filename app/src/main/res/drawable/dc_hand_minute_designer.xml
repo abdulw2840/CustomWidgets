@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="120dp"
-    android:height="120dp"
+    android:width="140dp"
+    android:height="140dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
-    <!-- Precision long minute hand -->
+    <!-- Extended precision long minute hand -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60,15.5 L61.9,20.5 L61.6,64 L58.4,64 L58.1,20.5 Z" />
+        android:pathData="M60,10.5 L62.2,17 L61.7,64 L58.3,64 L57.8,17 Z" />
 </vector>

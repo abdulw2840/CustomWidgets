@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="120dp"
-    android:height="120dp"
+    android:width="140dp"
+    android:height="140dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
-    <!-- Swiss hairline second hand with counterweight -->
+    <!-- Extended Swiss hairline second hand with counterweight -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M59.2,12 L60.8,12 L61.1,71 L58.9,71 Z" />
+        android:pathData="M59.1,7 L60.9,7 L61.2,73.5 L58.8,73.5 Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60,57.4a2.6,2.6 0,1 0,0 5.2a2.6,2.6 0,1 0,0 -5.2z" />
+        android:pathData="M60,57.2a2.8,2.8 0,1 0,0 5.6a2.8,2.8 0,1 0,0 -5.6z" />
 </vector>

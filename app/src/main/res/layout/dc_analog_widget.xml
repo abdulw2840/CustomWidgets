@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dc_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/ringer_segment_ripple">
+
+    <ImageView
+        android:id="@+id/dc_backdrop_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
+
+    <FrameLayout
+        android:id="@+id/dc_analog_compact_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="2dp">
+
+        <AnalogClock
+            android:id="@+id/dc_analog_clock_compact"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:dial="@drawable/dc_empty_hand"
+            android:hand_hour="@drawable/dc_empty_hand"
+            android:hand_minute="@drawable/dc_empty_hand" />
+
+        <AnalogClock
+            android:id="@+id/dc_analog_clock_compact_sec"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:dial="@drawable/dc_empty_hand"
+            android:hand_hour="@drawable/dc_empty_hand"
+            android:hand_minute="@drawable/dc_empty_hand"
+            android:hand_second="@drawable/dc_hand_second_designer"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/dc_analog_wide_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="4dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.46">
+
+            <AnalogClock
+                android:id="@+id/dc_analog_clock_wide"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:dial="@drawable/dc_empty_hand"
+                android:hand_hour="@drawable/dc_empty_hand"
+                android:hand_minute="@drawable/dc_empty_hand" />
+
+            <AnalogClock
+                android:id="@+id/dc_analog_clock_wide_sec"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:dial="@drawable/dc_empty_hand"
+                android:hand_hour="@drawable/dc_empty_hand"
+                android:hand_minute="@drawable/dc_empty_hand"
+                android:hand_second="@drawable/dc_hand_second_designer"
+                android:visibility="gone" />
+
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.54" />
+
+    </LinearLayout>
+
+</FrameLayout>

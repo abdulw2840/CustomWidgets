@@ -224,8 +224,11 @@
     <string name="dc_toggle_ampm">Show AM / PM</string>
     <string name="dc_toggle_day">Show Day (Weekday)</string>
     <string name="dc_toggle_month">Show Month &amp; Date</string>
-    <string name="dc_toggle_seconds">Show Seconds</string>
+    <string name="dc_toggle_seconds">Show Seconds (Live hand in Analog)</string>
     <string name="dc_toggle_city">Show City / Timezone Label</string>
+    <string name="dc_padding_label">Inner spacing / padding</string>
+    <string name="dc_padding_value_dp">%1$ddp</string>
+    <string name="dc_pure_m3_badge">Pure Material You 3 Expressive • Solid Dynamic Monet Tones</string>
     <string name="dc_config_world_cities">World Clock cities</string>
     <string name="dc_world_cities_pick">Choose Square cities (up to 4)</string>
     <string name="dc_world_cities_summary">Square cities: %1$s</string>

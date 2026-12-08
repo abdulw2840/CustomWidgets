@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="120dp"
-    android:height="120dp"
+    android:width="140dp"
+    android:height="140dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
-    <!-- Rounded Material 3 Expressive stadium hour paddle -->
+    <!-- Extended Material 3 Expressive stadium hour paddle -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60,30A3.4,3.4 0,0 1,63.4 33.4V61.6A3.4,3.4 0,0 1,56.6 61.6V33.4A3.4,3.4 0,0 1,60 30Z" />
+        android:pathData="M60,25A3.8,3.8 0,0 1,63.8 28.8V61.2A3.8,3.8 0,0 1,56.2 61.2V28.8A3.8,3.8 0,0 1,60 25Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60,55.5a4.5,4.5 0,1 0,0 9a4.5,4.5 0,1 0,0 -9z" />
+        android:pathData="M60,55.2a4.8,4.8 0,1 0,0 9.6a4.8,4.8 0,1 0,0 -9.6z" />
 </vector>

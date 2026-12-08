@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="120dp"
-    android:height="120dp"
+    android:width="140dp"
+    android:height="140dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
-    <!-- Material 3 Expressive sweep second needle + stop dot pivot -->
+    <!-- Extended Material 3 Expressive sweep second needle + stop dot pivot -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60,13.5A0.95,0.95 0,0 1,60.95 14.45V69.55A0.95,0.95 0,0 1,59.05 69.55V14.45A0.95,0.95 0,0 1,60 13.5Z" />
+        android:pathData="M60,7.5A1.1,1.1 0,0 1,61.1 8.6V72.4A1.1,1.1 0,0 1,58.9 72.4V8.6A1.1,1.1 0,0 1,60 7.5Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60,57.2a2.8,2.8 0,1 0,0 5.6a2.8,2.8 0,1 0,0 -5.6z" />
+        android:pathData="M60,57a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z" />
 </vector>
