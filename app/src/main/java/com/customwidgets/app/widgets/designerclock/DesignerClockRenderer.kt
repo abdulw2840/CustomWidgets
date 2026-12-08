@@ -21,7 +21,7 @@ import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.widgets.WidgetCanvasUtils
 import com.customwidgets.app.widgets.WidgetSizeUtils
 import com.customwidgets.app.widgets.WidgetThemeStyle
-import kotlin.math.PI
+import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -29,8 +29,9 @@ import kotlin.math.sin
 
 /**
  * Renders the unified Designer Clock widget across Digital, Analog, and World Clock modes,
- * Circular and Square shapes, 10 typography styles, toggleable metadata, and Color / Monochrome /
- * pure Material You 3 Expressive styling with adjustable background opacity.
+ * Circular and Square shapes, dynamic size variations (1x1/2x1/4x1/2x2/4x2/4x3),
+ * 10 typography styles, toggleable metadata, and Color / Monochrome / pure Material You 3
+ * Expressive styling with adjustable background opacity.
  */
 object DesignerClockRenderer {
 
@@ -53,6 +54,7 @@ object DesignerClockRenderer {
     ): RemoteViews {
         val mode = WidgetPrefs.getDesignerClockMode(context, widgetId)
         val isCircle = WidgetPrefs.getDesignerClockShape(context, widgetId) == WidgetPrefs.SHAPE_CIRCLE
+        val layoutStyle = WidgetPrefs.getDesignerClockLayoutStyle(context, widgetId)
         val font = DesignerClockCatalog.DesignerClockFont.fromId(
             WidgetPrefs.getDesignerClockFont(context, widgetId),
         )
@@ -67,16 +69,27 @@ object DesignerClockRenderer {
         val circleZone = WidgetPrefs.getDesignerClockCircleZone(context, widgetId)
 
         val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(context, options, 180f, 180f)
-        val isWideAnalog = !isCircle && mode == WidgetPrefs.DC_MODE_ANALOG && boxW >= boxH * 1.38f
+        val isHorizontalDigital = !isCircle && (
+            layoutStyle == WidgetPrefs.DC_LAYOUT_SPLIT ||
+                (layoutStyle == WidgetPrefs.DC_LAYOUT_AUTO && (boxH < 88f || boxW >= boxH * 1.55f))
+            )
+        val isWideAnalog = !isCircle && (
+            layoutStyle == WidgetPrefs.DC_LAYOUT_SPLIT ||
+                (layoutStyle == WidgetPrefs.DC_LAYOUT_AUTO && (boxH < 88f || boxW >= boxH * 1.38f))
+            )
+        val isWideWorld = !isCircle && (
+            layoutStyle == WidgetPrefs.DC_LAYOUT_SPLIT ||
+                (layoutStyle == WidgetPrefs.DC_LAYOUT_AUTO && (boxH < 96f || boxW >= boxH * 1.55f))
+            )
 
-        val maxPixels = if (mode == WidgetPrefs.DC_MODE_ANALOG) 240_000 else 340_000
+        val maxPixels = if (mode == WidgetPrefs.DC_MODE_ANALOG) 210_000 else 280_000
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
             boxWidthDp = boxW,
             boxHeightDp = boxH,
-            minWidthDp = 110f,
-            minHeightDp = 96f,
-            maxDimPx = 920,
+            minWidthDp = 56f,
+            minHeightDp = 44f,
+            maxDimPx = 900,
             maxPixels = maxPixels,
         )
 
@@ -87,16 +100,17 @@ object DesignerClockRenderer {
             allowLiquidGlass = false,
             explicitOpacityPct = bgOpacityPct,
         )
-
         val accent = resolvePrimaryAccent(themeStyle, surface)
 
         val backdropBmp = renderBackdropBitmap(
             context = context,
             widthPx = bounds.widthPx,
             heightPx = bounds.heightPx,
+            boxH = boxH,
             d = bounds.density,
             mode = mode,
             isCircle = isCircle,
+            isWideWorld = isWideWorld,
             themeStyle = themeStyle,
             surface = surface,
             accent = accent,
@@ -106,12 +120,9 @@ object DesignerClockRenderer {
             circleZone = circleZone,
         )
 
-        val views = RemoteViews(context.packageName, R.layout.designer_clock_widget_shell)
-        views.setImageViewBitmap(R.id.dc_backdrop_image, backdropBmp)
-
         val patterns = resolvePatterns(timeFormat, showAmPm, showDay, showMonth)
-        val slot = when (mode) {
-            WidgetPrefs.DC_MODE_ANALOG -> buildAnalogSlot(
+        val rv = when (mode) {
+            WidgetPrefs.DC_MODE_ANALOG -> renderAnalogLayout(
                 context = context,
                 font = font,
                 themeStyle = themeStyle,
@@ -125,13 +136,14 @@ object DesignerClockRenderer {
                 patterns = patterns,
             )
 
-            WidgetPrefs.DC_MODE_WORLD -> buildWorldSlot(
+            WidgetPrefs.DC_MODE_WORLD -> renderWorldLayout(
                 context = context,
                 font = font,
                 themeStyle = themeStyle,
                 surface = surface,
                 accent = accent,
                 isCircle = isCircle,
+                isWideWorld = isWideWorld,
                 boxW = boxW,
                 boxH = boxH,
                 showSeconds = showSeconds,
@@ -141,13 +153,14 @@ object DesignerClockRenderer {
                 patterns = patterns,
             )
 
-            else -> buildDigitalSlot(
+            else -> renderDigitalLayout(
                 context = context,
                 font = font,
                 themeStyle = themeStyle,
                 surface = surface,
                 accent = accent,
                 isCircle = isCircle,
+                isHorizontal = isHorizontalDigital,
                 boxW = boxW,
                 boxH = boxH,
                 showSeconds = showSeconds,
@@ -156,10 +169,9 @@ object DesignerClockRenderer {
             )
         }
 
-        views.removeAllViews(R.id.dc_content_slot)
-        views.addView(R.id.dc_content_slot, slot)
-        views.setOnClickPendingIntent(R.id.dc_root, createClockPendingIntent(context))
-        return views
+        rv.setImageViewBitmap(R.id.dc_backdrop_image, backdropBmp)
+        rv.setOnClickPendingIntent(R.id.dc_root, createClockPendingIntent(context))
+        return rv
     }
 
     private fun resolvePatterns(
@@ -218,9 +230,11 @@ object DesignerClockRenderer {
         context: Context,
         widthPx: Int,
         heightPx: Int,
+        boxH: Float,
         d: Float,
         mode: Int,
         isCircle: Boolean,
+        isWideWorld: Boolean,
         themeStyle: WidgetThemeStyle,
         surface: WidgetCanvasUtils.SurfaceColors,
         accent: Int,
@@ -234,14 +248,14 @@ object DesignerClockRenderer {
         val scratch = WidgetCanvasUtils.scratch()
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
-        val pad = 5f * d
+        val pad = 4f * d
         val hasVisibleSurface = Color.alpha(surface.surface) > 2
 
         if (isCircle) {
             val minSide = min(w, h)
             val cx = w / 2f
             val cy = h / 2f
-            val r = (minSide / 2f - pad).coerceAtLeast(12f * d)
+            val r = (minSide / 2f - pad).coerceAtLeast(10f * d)
             val palette = surface.palette
             val m3Base = if (palette != null && hasVisibleSurface) {
                 ColorUtils.setAlphaComponent(palette.surfaceContainer, Color.alpha(surface.surface))
@@ -250,7 +264,6 @@ object DesignerClockRenderer {
             }
 
             if (palette != null && mode == WidgetPrefs.DC_MODE_ANALOG) {
-                // Pure Material 3 Expressive 12-lobe Scallop dial silhouette
                 if (hasVisibleSurface) {
                     WidgetCanvasUtils.drawExpressiveScallop(
                         canvas = canvas,
@@ -266,7 +279,6 @@ object DesignerClockRenderer {
                     if (Color.alpha(surface.outline) > 0) {
                         scratch.strokePaint.strokeWidth = 1f * d
                         scratch.strokePaint.color = surface.outline
-                        // Subtle inner tonal ring frame inside scallop
                         canvas.drawCircle(cx, cy, r * 0.82f, scratch.strokePaint)
                     }
                 }
@@ -275,7 +287,7 @@ object DesignerClockRenderer {
                 WidgetCanvasUtils.drawCircleSurface(canvas, cx, cy, r, circleColors, d, scratch)
                 if (hasVisibleSurface && palette != null && mode == WidgetPrefs.DC_MODE_DIGITAL) {
                     scratch.strokePaint.shader = null
-                    scratch.strokePaint.strokeWidth = 1.6f * d
+                    scratch.strokePaint.strokeWidth = 1.5f * d
                     scratch.strokePaint.color = ColorUtils.setAlphaComponent(
                         palette.primaryContainer,
                         (Color.alpha(m3Base) * 0.72f).roundToInt(),
@@ -299,7 +311,7 @@ object DesignerClockRenderer {
             return bmp
         }
 
-        // Square / Rectangular Card
+        // Square / Capsule / Strip / Hero Card
         val cardRect = RectF(pad, pad, w - pad, h - pad)
         val palette = surface.palette
         val effectiveSurface = if (palette != null && hasVisibleSurface) {
@@ -307,73 +319,87 @@ object DesignerClockRenderer {
         } else {
             surface
         }
-        val corner = min(cardRect.width(), cardRect.height()) * 0.16f
+        val isStrip = boxH < 78f
+        val corner = if (isStrip) {
+            min(cardRect.width(), cardRect.height()) * 0.44f
+        } else {
+            min(cardRect.width(), cardRect.height()) * 0.16f
+        }
         WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, corner, effectiveSurface, d, scratch)
 
         if (mode == WidgetPrefs.DC_MODE_WORLD && hasVisibleSurface && surface.surfaceAlphaRatio > 0.08f) {
-            val contentPad = 12f * d
+            val contentPad = if (isWideWorld) 10f * d else 12f * d
             val innerLeft = contentPad
             val innerRight = w - contentPad
             val innerTop = contentPad
             val innerBottom = h - contentPad
-            val rowH = (innerBottom - innerTop) / worldCount.toFloat()
             val gap = 2.5f * d
-            val rowCorner = min(14f * d, rowH * 0.34f)
             val cardAlphaScale = surface.surfaceAlphaRatio
-            for (i in 0 until worldCount) {
-                val rTop = innerTop + i * rowH + gap
-                val rBot = innerTop + (i + 1) * rowH - gap
-                if (rBot > rTop + 4f * d) {
-                    val slotColor = if (palette != null) {
-                        val baseToken = when (i) {
-                            0 -> palette.primaryContainer
-                            1 -> palette.surfaceVariant
-                            2 -> palette.secondaryContainer
-                            else -> palette.tertiaryContainer
-                        }
-                        ColorUtils.setAlphaComponent(
-                            baseToken,
-                            (235f * cardAlphaScale).roundToInt().coerceIn(22, 245),
-                        )
-                    } else {
-                        surface.surfaceVariant
+
+            if (isWideWorld) {
+                val colW = (innerRight - innerLeft) / worldCount.toFloat()
+                val colCorner = min(14f * d, min(colW, innerBottom - innerTop) * 0.24f)
+                for (i in 0 until worldCount) {
+                    val cLeft = innerLeft + i * colW + gap
+                    val cRight = innerLeft + (i + 1) * colW - gap
+                    if (cRight > cLeft + 4f * d) {
+                        scratch.fillPaint.shader = null
+                        scratch.fillPaint.color = resolveWorldSlotColor(i, palette, surface, cardAlphaScale)
+                        val pill = scratch.rectA.apply { set(cLeft, innerTop, cRight, innerBottom) }
+                        canvas.drawRoundRect(pill, colCorner, colCorner, scratch.fillPaint)
                     }
-                    scratch.fillPaint.shader = null
-                    scratch.fillPaint.color = slotColor
-                    val pill = scratch.rectA.apply { set(innerLeft, rTop, innerRight, rBot) }
-                    canvas.drawRoundRect(pill, rowCorner, rowCorner, scratch.fillPaint)
+                }
+            } else {
+                val rowH = (innerBottom - innerTop) / worldCount.toFloat()
+                val rowCorner = min(14f * d, rowH * 0.34f)
+                for (i in 0 until worldCount) {
+                    val rTop = innerTop + i * rowH + gap
+                    val rBot = innerTop + (i + 1) * rowH - gap
+                    if (rBot > rTop + 4f * d) {
+                        scratch.fillPaint.shader = null
+                        scratch.fillPaint.color = resolveWorldSlotColor(i, palette, surface, cardAlphaScale)
+                        val pill = scratch.rectA.apply { set(innerLeft, rTop, innerRight, rBot) }
+                        canvas.drawRoundRect(pill, rowCorner, rowCorner, scratch.fillPaint)
+                    }
                 }
             }
         }
 
         if (fallbackAnalog) {
             val side = min(cardRect.width(), cardRect.height()) * 0.42f
-            drawDialToCanvas(
-                context,
-                canvas,
-                cardRect.centerX(),
-                cardRect.centerY(),
-                side,
-                d,
-                themeStyle,
-                surface,
-                accent,
-                font,
-                scratch,
-            )
+            drawDialToCanvas(context, canvas, cardRect.centerX(), cardRect.centerY(), side, d, themeStyle, surface, accent, font, scratch)
             drawStaticAnalogHands(canvas, cardRect.centerX(), cardRect.centerY(), side * 0.94f, d, accent, surface, circleZone, scratch)
         }
-
         return bmp
     }
 
-    private fun buildDigitalSlot(
+    private fun resolveWorldSlotColor(
+        index: Int,
+        palette: com.customwidgets.app.widgets.WidgetMaterialYouPalette?,
+        surface: WidgetCanvasUtils.SurfaceColors,
+        alphaScale: Float,
+    ): Int {
+        if (palette == null) return surface.surfaceVariant
+        val baseToken = when (index) {
+            0 -> palette.primaryContainer
+            1 -> palette.surfaceVariant
+            2 -> palette.secondaryContainer
+            else -> palette.tertiaryContainer
+        }
+        return ColorUtils.setAlphaComponent(
+            baseToken,
+            (235f * alphaScale).roundToInt().coerceIn(22, 245),
+        )
+    }
+
+    private fun renderDigitalLayout(
         context: Context,
         font: DesignerClockCatalog.DesignerClockFont,
         themeStyle: WidgetThemeStyle,
         surface: WidgetCanvasUtils.SurfaceColors,
         accent: Int,
         isCircle: Boolean,
+        isHorizontal: Boolean,
         boxW: Float,
         boxH: Float,
         showSeconds: Boolean,
@@ -381,33 +407,97 @@ object DesignerClockRenderer {
         patterns: FormatPatterns,
     ): RemoteViews {
         val rv = RemoteViews(context.packageName, font.digitalLayoutRes)
+        val badgeColor = resolveBadgeColor(themeStyle, surface, accent)
         val minBox = min(boxW, boxH)
-        val isWide = !isCircle && boxW >= boxH * 1.4f
+        val cityText = DesignerClockCatalog.resolveCityLabel(DesignerClockCatalog.LOCAL_ZONE_KEY).uppercase()
 
-        val padH = if (isCircle) {
-            (minBox * 0.16f).coerceIn(16f, 34f).roundToInt()
-        } else {
-            (minBox * 0.08f).coerceIn(10f, 20f).roundToInt()
+        if (isHorizontal) {
+            rv.setViewVisibility(R.id.dc_dig_stacked, View.GONE)
+            rv.setViewVisibility(R.id.dc_dig_horizontal, View.VISIBLE)
+
+            val padH = dpToPx(context, (minBox * 0.14f).coerceIn(10f, 18f))
+            val padV = dpToPx(context, (minBox * 0.08f).coerceIn(4f, 12f))
+            rv.setViewPadding(R.id.dc_dig_horizontal, padH, padV, padH, padV)
+
+            val hasRightInfo = showCity || patterns.datePattern != null
+            val maxTimeFromH = (minBox * (if (boxH < 72f) 0.44f else 0.38f)).coerceIn(22f, 52f)
+            val maxTimeFromW = if (hasRightInfo) boxW * 0.155f else boxW * 0.24f
+            val baseTimeSp = min(maxTimeFromH, maxTimeFromW).coerceIn(20f, 52f) * font.digitalScale
+            val secSp = (baseTimeSp * 0.34f).coerceIn(9.5f, 17f)
+            val amPmSp = (baseTimeSp * 0.24f).coerceIn(8.5f, 13f)
+            val citySp = (minBox * 0.105f).coerceIn(9f, 12.5f)
+            val dateSp = (minBox * 0.125f).coerceIn(10f, 15f)
+
+            rv.setTextViewTextSize(R.id.dc_h_time, TypedValue.COMPLEX_UNIT_SP, baseTimeSp)
+            rv.setTextViewTextSize(R.id.dc_h_seconds, TypedValue.COMPLEX_UNIT_SP, secSp)
+            rv.setTextViewTextSize(R.id.dc_h_ampm, TypedValue.COMPLEX_UNIT_SP, amPmSp)
+            rv.setTextViewTextSize(R.id.dc_h_city, TypedValue.COMPLEX_UNIT_SP, citySp)
+            rv.setTextViewTextSize(R.id.dc_h_date, TypedValue.COMPLEX_UNIT_SP, dateSp)
+
+            rv.setCharSequence(R.id.dc_h_time, "setFormat12Hour", patterns.time12)
+            rv.setCharSequence(R.id.dc_h_time, "setFormat24Hour", patterns.time24)
+            rv.setTextColor(R.id.dc_h_time, surface.primaryText)
+
+            val showSuffix = showSeconds || patterns.showAmPm
+            rv.setViewVisibility(R.id.dc_h_suffix_col, if (showSuffix) View.VISIBLE else View.GONE)
+            if (showSeconds) {
+                rv.setViewVisibility(R.id.dc_h_seconds, View.VISIBLE)
+                rv.setCharSequence(R.id.dc_h_seconds, "setFormat12Hour", ":ss")
+                rv.setCharSequence(R.id.dc_h_seconds, "setFormat24Hour", ":ss")
+                rv.setTextColor(R.id.dc_h_seconds, surface.secondaryText)
+            } else {
+                rv.setViewVisibility(R.id.dc_h_seconds, View.GONE)
+            }
+            if (patterns.showAmPm) {
+                rv.setViewVisibility(R.id.dc_h_ampm, View.VISIBLE)
+                rv.setCharSequence(R.id.dc_h_ampm, "setFormat12Hour", patterns.amPm12)
+                rv.setCharSequence(R.id.dc_h_ampm, "setFormat24Hour", patterns.amPm24)
+                rv.setTextColor(R.id.dc_h_ampm, badgeColor)
+            } else {
+                rv.setViewVisibility(R.id.dc_h_ampm, View.GONE)
+            }
+
+            rv.setViewVisibility(R.id.dc_h_meta_col, if (hasRightInfo) View.VISIBLE else View.GONE)
+            if (showCity) {
+                rv.setViewVisibility(R.id.dc_h_city, View.VISIBLE)
+                rv.setTextViewText(R.id.dc_h_city, cityText)
+                rv.setTextColor(R.id.dc_h_city, badgeColor)
+            } else {
+                rv.setViewVisibility(R.id.dc_h_city, View.GONE)
+            }
+            if (patterns.datePattern != null) {
+                rv.setViewVisibility(R.id.dc_h_date, View.VISIBLE)
+                rv.setCharSequence(R.id.dc_h_date, "setFormat12Hour", patterns.datePattern)
+                rv.setCharSequence(R.id.dc_h_date, "setFormat24Hour", patterns.datePattern)
+                rv.setTextColor(R.id.dc_h_date, surface.secondaryText)
+            } else {
+                rv.setViewVisibility(R.id.dc_h_date, View.GONE)
+            }
+            return rv
         }
-        val padPx = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            padH.toFloat(),
-            context.resources.displayMetrics,
-        ).roundToInt()
-        rv.setViewPadding(R.id.dc_digital_container, padPx, padPx, padPx, padPx)
+
+        // Stacked Centered / Hero Square or Circle Digital
+        rv.setViewVisibility(R.id.dc_dig_horizontal, View.GONE)
+        rv.setViewVisibility(R.id.dc_dig_stacked, View.VISIBLE)
+
+        val padDp = if (isCircle) {
+            (minBox * 0.15f).coerceIn(10f, 34f)
+        } else {
+            (minBox * 0.08f).coerceIn(8f, 20f)
+        }
+        val padPx = dpToPx(context, padDp)
+        rv.setViewPadding(R.id.dc_dig_stacked, padPx, padPx, padPx, padPx)
 
         val baseTimeSp = when {
-            isCircle && showSeconds -> (minBox * 0.22f).coerceIn(24f, 44f)
-            isCircle -> (minBox * 0.26f).coerceIn(28f, 52f)
-            isWide && showSeconds -> (minBox * 0.34f).coerceIn(32f, 58f)
-            isWide -> (minBox * 0.38f).coerceIn(36f, 64f)
-            showSeconds -> (minBox * 0.23f).coerceIn(26f, 48f)
-            else -> (minBox * 0.28f).coerceIn(30f, 56f)
+            isCircle && showSeconds -> (minBox * 0.21f).coerceIn(16f, 46f)
+            isCircle -> (minBox * 0.255f).coerceIn(18f, 54f)
+            showSeconds -> (minBox * 0.225f).coerceIn(18f, 52f)
+            else -> (minBox * 0.275f).coerceIn(22f, 64f)
         } * font.digitalScale
-        val secSp = (baseTimeSp * 0.34f).coerceIn(10f, 18f)
-        val amPmSp = (baseTimeSp * 0.24f).coerceIn(9f, 14f)
-        val dateSp = (minBox * 0.075f).coerceIn(10f, 15f)
-        val citySp = (minBox * 0.064f).coerceIn(9f, 13f)
+        val secSp = (baseTimeSp * 0.34f).coerceIn(9.5f, 18f)
+        val amPmSp = (baseTimeSp * 0.24f).coerceIn(8.5f, 14f)
+        val dateSp = (minBox * 0.075f).coerceIn(9.5f, 16f)
+        val citySp = (minBox * 0.064f).coerceIn(8.5f, 13.5f)
 
         rv.setTextViewTextSize(R.id.dc_time, TypedValue.COMPLEX_UNIT_SP, baseTimeSp)
         rv.setTextViewTextSize(R.id.dc_seconds, TypedValue.COMPLEX_UNIT_SP, secSp)
@@ -415,41 +505,41 @@ object DesignerClockRenderer {
         rv.setTextViewTextSize(R.id.dc_date, TypedValue.COMPLEX_UNIT_SP, dateSp)
         rv.setTextViewTextSize(R.id.dc_city_badge, TypedValue.COMPLEX_UNIT_SP, citySp)
 
-        rv.setString(R.id.dc_time, "setFormat12Hour", patterns.time12)
-        rv.setString(R.id.dc_time, "setFormat24Hour", patterns.time24)
+        rv.setCharSequence(R.id.dc_time, "setFormat12Hour", patterns.time12)
+        rv.setCharSequence(R.id.dc_time, "setFormat24Hour", patterns.time24)
         rv.setTextColor(R.id.dc_time, surface.primaryText)
 
-        if (showCity) {
+        if (showCity && minBox >= 74f) {
             rv.setViewVisibility(R.id.dc_city_badge, View.VISIBLE)
-            rv.setTextViewText(R.id.dc_city_badge, DesignerClockCatalog.resolveCityLabel(DesignerClockCatalog.LOCAL_ZONE_KEY).uppercase())
-            rv.setTextColor(R.id.dc_city_badge, resolveBadgeColor(themeStyle, surface, accent))
+            rv.setTextViewText(R.id.dc_city_badge, cityText)
+            rv.setTextColor(R.id.dc_city_badge, badgeColor)
         } else {
             rv.setViewVisibility(R.id.dc_city_badge, View.GONE)
         }
 
         val showSuffix = showSeconds || patterns.showAmPm
         rv.setViewVisibility(R.id.dc_time_suffix_col, if (showSuffix) View.VISIBLE else View.GONE)
-
         if (showSeconds) {
             rv.setViewVisibility(R.id.dc_seconds, View.VISIBLE)
+            rv.setCharSequence(R.id.dc_seconds, "setFormat12Hour", ":ss")
+            rv.setCharSequence(R.id.dc_seconds, "setFormat24Hour", ":ss")
             rv.setTextColor(R.id.dc_seconds, surface.secondaryText)
         } else {
             rv.setViewVisibility(R.id.dc_seconds, View.GONE)
         }
-
         if (patterns.showAmPm) {
             rv.setViewVisibility(R.id.dc_ampm, View.VISIBLE)
-            rv.setString(R.id.dc_ampm, "setFormat12Hour", patterns.amPm12)
-            rv.setString(R.id.dc_ampm, "setFormat24Hour", patterns.amPm24)
-            rv.setTextColor(R.id.dc_ampm, resolveBadgeColor(themeStyle, surface, accent))
+            rv.setCharSequence(R.id.dc_ampm, "setFormat12Hour", patterns.amPm12)
+            rv.setCharSequence(R.id.dc_ampm, "setFormat24Hour", patterns.amPm24)
+            rv.setTextColor(R.id.dc_ampm, badgeColor)
         } else {
             rv.setViewVisibility(R.id.dc_ampm, View.GONE)
         }
 
-        if (patterns.datePattern != null) {
+        if (patterns.datePattern != null && minBox >= 70f) {
             rv.setViewVisibility(R.id.dc_date, View.VISIBLE)
-            rv.setString(R.id.dc_date, "setFormat12Hour", patterns.datePattern)
-            rv.setString(R.id.dc_date, "setFormat24Hour", patterns.datePattern)
+            rv.setCharSequence(R.id.dc_date, "setFormat12Hour", patterns.datePattern)
+            rv.setCharSequence(R.id.dc_date, "setFormat24Hour", patterns.datePattern)
             rv.setTextColor(R.id.dc_date, surface.secondaryText)
         } else {
             rv.setViewVisibility(R.id.dc_date, View.GONE)
@@ -457,7 +547,7 @@ object DesignerClockRenderer {
         return rv
     }
 
-    private fun buildAnalogSlot(
+    private fun renderAnalogLayout(
         context: Context,
         font: DesignerClockCatalog.DesignerClockFont,
         themeStyle: WidgetThemeStyle,
@@ -515,6 +605,7 @@ object DesignerClockRenderer {
                 rv.setViewVisibility(R.id.dc_analog_wide_city, View.VISIBLE)
                 rv.setTextViewText(R.id.dc_analog_wide_city, cityText)
                 rv.setTextColor(R.id.dc_analog_wide_city, badgeColor)
+                rv.setTextViewTextSize(R.id.dc_analog_wide_city, TypedValue.COMPLEX_UNIT_SP, (min(boxW, boxH) * 0.095f).coerceIn(9.5f, 12.5f))
             } else {
                 rv.setViewVisibility(R.id.dc_analog_wide_city, View.GONE)
             }
@@ -522,8 +613,10 @@ object DesignerClockRenderer {
             val dayShown = patterns.datePattern != null && patterns.datePattern.contains("EEE")
             if (dayShown) {
                 rv.setViewVisibility(R.id.dc_analog_wide_day, View.VISIBLE)
+                rv.setCharSequence(R.id.dc_analog_wide_day, "setFormat12Hour", "EEEE")
+                rv.setCharSequence(R.id.dc_analog_wide_day, "setFormat24Hour", "EEEE")
                 rv.setTextColor(R.id.dc_analog_wide_day, surface.primaryText)
-                rv.setTextViewTextSize(R.id.dc_analog_wide_day, TypedValue.COMPLEX_UNIT_SP, (min(boxW, boxH) * 0.13f).coerceIn(13f, 20f))
+                rv.setTextViewTextSize(R.id.dc_analog_wide_day, TypedValue.COMPLEX_UNIT_SP, (min(boxW, boxH) * 0.135f).coerceIn(12f, 20f))
             } else {
                 rv.setViewVisibility(R.id.dc_analog_wide_day, View.GONE)
             }
@@ -542,8 +635,8 @@ object DesignerClockRenderer {
             }
             if (dateSubPattern12 != null) {
                 rv.setViewVisibility(R.id.dc_analog_wide_date, View.VISIBLE)
-                rv.setString(R.id.dc_analog_wide_date, "setFormat12Hour", dateSubPattern12)
-                rv.setString(R.id.dc_analog_wide_date, "setFormat24Hour", dateSubPattern24 ?: "")
+                rv.setCharSequence(R.id.dc_analog_wide_date, "setFormat12Hour", dateSubPattern12)
+                rv.setCharSequence(R.id.dc_analog_wide_date, "setFormat24Hour", dateSubPattern24 ?: "")
                 rv.setTextColor(R.id.dc_analog_wide_date, surface.secondaryText)
             } else {
                 rv.setViewVisibility(R.id.dc_analog_wide_date, View.GONE)
@@ -552,7 +645,8 @@ object DesignerClockRenderer {
             rv.setViewVisibility(R.id.dc_analog_compact_box, View.VISIBLE)
             rv.setViewVisibility(R.id.dc_analog_wide_box, View.GONE)
 
-            if (showCity) {
+            val minBox = min(boxW, boxH)
+            if (showCity && minBox >= 100f) {
                 rv.setViewVisibility(R.id.dc_analog_city_top, View.VISIBLE)
                 rv.setTextViewText(R.id.dc_analog_city_top, cityText)
                 rv.setTextColor(R.id.dc_analog_city_top, badgeColor)
@@ -560,26 +654,26 @@ object DesignerClockRenderer {
                 rv.setViewVisibility(R.id.dc_analog_city_top, View.GONE)
             }
 
-            if (patterns.combined12 != null) {
+            if (patterns.combined12 != null && minBox >= 92f) {
                 rv.setViewVisibility(R.id.dc_analog_meta_bottom, View.VISIBLE)
-                rv.setString(R.id.dc_analog_meta_bottom, "setFormat12Hour", patterns.combined12)
-                rv.setString(R.id.dc_analog_meta_bottom, "setFormat24Hour", patterns.combined24 ?: "")
+                rv.setCharSequence(R.id.dc_analog_meta_bottom, "setFormat12Hour", patterns.combined12)
+                rv.setCharSequence(R.id.dc_analog_meta_bottom, "setFormat24Hour", patterns.combined24 ?: "")
                 rv.setTextColor(R.id.dc_analog_meta_bottom, surface.secondaryText)
             } else {
                 rv.setViewVisibility(R.id.dc_analog_meta_bottom, View.GONE)
             }
         }
-
         return rv
     }
 
-    private fun buildWorldSlot(
+    private fun renderWorldLayout(
         context: Context,
         font: DesignerClockCatalog.DesignerClockFont,
         themeStyle: WidgetThemeStyle,
         surface: WidgetCanvasUtils.SurfaceColors,
         accent: Int,
         isCircle: Boolean,
+        isWideWorld: Boolean,
         boxW: Float,
         boxH: Float,
         showSeconds: Boolean,
@@ -594,17 +688,18 @@ object DesignerClockRenderer {
         if (isCircle) {
             rv.setViewVisibility(R.id.dc_world_circle_box, View.VISIBLE)
             rv.setViewVisibility(R.id.dc_world_square_box, View.GONE)
+            rv.setViewVisibility(R.id.dc_world_grid_box, View.GONE)
 
             val tzId = DesignerClockCatalog.resolveTimeZone(circleZone).id
             val minBox = min(boxW, boxH)
-            val baseTimeSp = (if (showSeconds) minBox * 0.19f else minBox * 0.23f).coerceIn(22f, 44f) * font.worldScale
+            val baseTimeSp = (if (showSeconds) minBox * 0.19f else minBox * 0.23f).coerceIn(17f, 44f) * font.worldScale
             rv.setTextViewTextSize(R.id.dc_wc_time, TypedValue.COMPLEX_UNIT_SP, baseTimeSp)
-            rv.setTextViewTextSize(R.id.dc_wc_seconds, TypedValue.COMPLEX_UNIT_SP, (baseTimeSp * 0.34f).coerceIn(9.5f, 15f))
-            rv.setTextViewTextSize(R.id.dc_wc_ampm, TypedValue.COMPLEX_UNIT_SP, (baseTimeSp * 0.26f).coerceIn(8.5f, 13f))
+            rv.setTextViewTextSize(R.id.dc_wc_seconds, TypedValue.COMPLEX_UNIT_SP, (baseTimeSp * 0.34f).coerceIn(9f, 15f))
+            rv.setTextViewTextSize(R.id.dc_wc_ampm, TypedValue.COMPLEX_UNIT_SP, (baseTimeSp * 0.26f).coerceIn(8f, 13f))
 
             if (showCity) {
                 rv.setViewVisibility(R.id.dc_wc_city, View.VISIBLE)
-                rv.setViewVisibility(R.id.dc_wc_diff, View.VISIBLE)
+                rv.setViewVisibility(R.id.dc_wc_diff, if (minBox >= 88f) View.VISIBLE else View.GONE)
                 rv.setTextViewText(R.id.dc_wc_city, DesignerClockCatalog.resolveCityLabel(circleZone).uppercase())
                 rv.setTextViewText(R.id.dc_wc_diff, DesignerClockCatalog.formatRelativeDiff(circleZone))
                 rv.setTextColor(R.id.dc_wc_city, badgeColor)
@@ -615,36 +710,35 @@ object DesignerClockRenderer {
             }
 
             rv.setString(R.id.dc_wc_time, "setTimeZone", tzId)
-            rv.setString(R.id.dc_wc_time, "setFormat12Hour", patterns.time12)
-            rv.setString(R.id.dc_wc_time, "setFormat24Hour", patterns.time24)
+            rv.setCharSequence(R.id.dc_wc_time, "setFormat12Hour", patterns.time12)
+            rv.setCharSequence(R.id.dc_wc_time, "setFormat24Hour", patterns.time24)
             rv.setTextColor(R.id.dc_wc_time, surface.primaryText)
 
             val showSuffix = showSeconds || patterns.showAmPm
             rv.setViewVisibility(R.id.dc_wc_suffix_col, if (showSuffix) View.VISIBLE else View.GONE)
-
             if (showSeconds) {
                 rv.setViewVisibility(R.id.dc_wc_seconds, View.VISIBLE)
                 rv.setString(R.id.dc_wc_seconds, "setTimeZone", tzId)
+                rv.setCharSequence(R.id.dc_wc_seconds, "setFormat12Hour", ":ss")
+                rv.setCharSequence(R.id.dc_wc_seconds, "setFormat24Hour", ":ss")
                 rv.setTextColor(R.id.dc_wc_seconds, surface.secondaryText)
             } else {
                 rv.setViewVisibility(R.id.dc_wc_seconds, View.GONE)
             }
-
             if (patterns.showAmPm) {
                 rv.setViewVisibility(R.id.dc_wc_ampm, View.VISIBLE)
                 rv.setString(R.id.dc_wc_ampm, "setTimeZone", tzId)
-                rv.setString(R.id.dc_wc_ampm, "setFormat12Hour", patterns.amPm12)
-                rv.setString(R.id.dc_wc_ampm, "setFormat24Hour", patterns.amPm24)
+                rv.setCharSequence(R.id.dc_wc_ampm, "setFormat12Hour", patterns.amPm12)
+                rv.setCharSequence(R.id.dc_wc_ampm, "setFormat24Hour", patterns.amPm24)
                 rv.setTextColor(R.id.dc_wc_ampm, badgeColor)
             } else {
                 rv.setViewVisibility(R.id.dc_wc_ampm, View.GONE)
             }
-
-            if (patterns.datePattern != null) {
+            if (patterns.datePattern != null && minBox >= 80f) {
                 rv.setViewVisibility(R.id.dc_wc_date, View.VISIBLE)
                 rv.setString(R.id.dc_wc_date, "setTimeZone", tzId)
-                rv.setString(R.id.dc_wc_date, "setFormat12Hour", patterns.datePattern)
-                rv.setString(R.id.dc_wc_date, "setFormat24Hour", patterns.datePattern)
+                rv.setCharSequence(R.id.dc_wc_date, "setFormat12Hour", patterns.datePattern)
+                rv.setCharSequence(R.id.dc_wc_date, "setFormat24Hour", patterns.datePattern)
                 rv.setTextColor(R.id.dc_wc_date, surface.secondaryText)
             } else {
                 rv.setViewVisibility(R.id.dc_wc_date, View.GONE)
@@ -652,8 +746,110 @@ object DesignerClockRenderer {
             return rv
         }
 
-        // Square / Wide Multi-City World Clock
+        val count = worldCities.size.coerceIn(1, 4)
+        val palette = surface.palette
+
+        if (isWideWorld) {
+            rv.setViewVisibility(R.id.dc_world_circle_box, View.GONE)
+            rv.setViewVisibility(R.id.dc_world_square_box, View.GONE)
+            rv.setViewVisibility(R.id.dc_world_grid_box, View.VISIBLE)
+
+            val colIds = intArrayOf(R.id.dc_wg_col_0, R.id.dc_wg_col_1, R.id.dc_wg_col_2, R.id.dc_wg_col_3)
+            val cityIds = intArrayOf(R.id.dc_wg_city_0, R.id.dc_wg_city_1, R.id.dc_wg_city_2, R.id.dc_wg_city_3)
+            val timeIds = intArrayOf(R.id.dc_wg_time_0, R.id.dc_wg_time_1, R.id.dc_wg_time_2, R.id.dc_wg_time_3)
+            val secIds = intArrayOf(R.id.dc_wg_sec_0, R.id.dc_wg_sec_1, R.id.dc_wg_sec_2, R.id.dc_wg_sec_3)
+            val ampmIds = intArrayOf(R.id.dc_wg_ampm_0, R.id.dc_wg_ampm_1, R.id.dc_wg_ampm_2, R.id.dc_wg_ampm_3)
+            val diffIds = intArrayOf(R.id.dc_wg_diff_0, R.id.dc_wg_diff_1, R.id.dc_wg_diff_2, R.id.dc_wg_diff_3)
+            val dateIds = intArrayOf(R.id.dc_wg_date_0, R.id.dc_wg_date_1, R.id.dc_wg_date_2, R.id.dc_wg_date_3)
+
+            val colW = (boxW - 20f) / count.toFloat()
+            val maxByH = (boxH * 0.25f).coerceIn(14f, 28f)
+            val maxByW = (colW * 0.25f).coerceIn(13f, 26f)
+            val timeSp = min(maxByH, maxByW) * font.worldScale
+            val citySp = (colW * 0.145f).coerceIn(9.5f, 13.5f)
+            val metaSp = (colW * 0.115f).coerceIn(8f, 11f)
+
+            for (i in 0 until 4) {
+                if (i >= count) {
+                    rv.setViewVisibility(colIds[i], View.GONE)
+                    continue
+                }
+                rv.setViewVisibility(colIds[i], View.VISIBLE)
+                val zoneKey = worldCities[i]
+                val tzId = DesignerClockCatalog.resolveTimeZone(zoneKey).id
+                val useContainerInk = palette != null && !surface.isTranslucent && i != 1
+                val rowPrimary = when {
+                    useContainerInk && i == 0 -> palette!!.onPrimaryContainer
+                    useContainerInk && i == 2 -> palette!!.onSecondaryContainer
+                    useContainerInk && i == 3 -> palette!!.onTertiaryContainer
+                    else -> surface.primaryText
+                }
+                val rowSecondary = if (useContainerInk) {
+                    ColorUtils.setAlphaComponent(rowPrimary, 200)
+                } else {
+                    surface.secondaryText
+                }
+
+                if (showCity) {
+                    rv.setViewVisibility(cityIds[i], View.VISIBLE)
+                    rv.setTextViewText(cityIds[i], DesignerClockCatalog.resolveCityLabel(zoneKey))
+                    rv.setTextViewTextSize(cityIds[i], TypedValue.COMPLEX_UNIT_SP, citySp)
+                    rv.setTextColor(cityIds[i], rowPrimary)
+
+                    rv.setViewVisibility(diffIds[i], if (boxH >= 64f) View.VISIBLE else View.GONE)
+                    rv.setTextViewText(diffIds[i], DesignerClockCatalog.formatRelativeDiff(zoneKey))
+                    rv.setTextViewTextSize(diffIds[i], TypedValue.COMPLEX_UNIT_SP, metaSp)
+                    rv.setTextColor(diffIds[i], rowSecondary)
+                } else {
+                    rv.setViewVisibility(cityIds[i], View.GONE)
+                    rv.setViewVisibility(diffIds[i], View.GONE)
+                }
+
+                rv.setString(timeIds[i], "setTimeZone", tzId)
+                rv.setCharSequence(timeIds[i], "setFormat12Hour", patterns.time12)
+                rv.setCharSequence(timeIds[i], "setFormat24Hour", patterns.time24)
+                rv.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_SP, timeSp)
+                rv.setTextColor(timeIds[i], rowPrimary)
+
+                if (showSeconds && count <= 3) {
+                    rv.setViewVisibility(secIds[i], View.VISIBLE)
+                    rv.setString(secIds[i], "setTimeZone", tzId)
+                    rv.setCharSequence(secIds[i], "setFormat12Hour", ":ss")
+                    rv.setCharSequence(secIds[i], "setFormat24Hour", ":ss")
+                    rv.setTextViewTextSize(secIds[i], TypedValue.COMPLEX_UNIT_SP, (timeSp * 0.56f).coerceIn(8.5f, 13f))
+                    rv.setTextColor(secIds[i], rowSecondary)
+                } else {
+                    rv.setViewVisibility(secIds[i], View.GONE)
+                }
+
+                if (patterns.showAmPm) {
+                    rv.setViewVisibility(ampmIds[i], View.VISIBLE)
+                    rv.setString(ampmIds[i], "setTimeZone", tzId)
+                    rv.setCharSequence(ampmIds[i], "setFormat12Hour", patterns.amPm12)
+                    rv.setCharSequence(ampmIds[i], "setFormat24Hour", patterns.amPm24)
+                    rv.setTextViewTextSize(ampmIds[i], TypedValue.COMPLEX_UNIT_SP, (timeSp * 0.46f).coerceIn(8f, 11.5f))
+                    rv.setTextColor(ampmIds[i], if (useContainerInk) rowPrimary else badgeColor)
+                } else {
+                    rv.setViewVisibility(ampmIds[i], View.GONE)
+                }
+
+                if (patterns.datePattern != null && boxH >= 86f) {
+                    rv.setViewVisibility(dateIds[i], View.VISIBLE)
+                    rv.setString(dateIds[i], "setTimeZone", tzId)
+                    rv.setCharSequence(dateIds[i], "setFormat12Hour", patterns.datePattern)
+                    rv.setCharSequence(dateIds[i], "setFormat24Hour", patterns.datePattern)
+                    rv.setTextViewTextSize(dateIds[i], TypedValue.COMPLEX_UNIT_SP, metaSp)
+                    rv.setTextColor(dateIds[i], rowSecondary)
+                } else {
+                    rv.setViewVisibility(dateIds[i], View.GONE)
+                }
+            }
+            return rv
+        }
+
+        // Square / Vertical World Clock List
         rv.setViewVisibility(R.id.dc_world_circle_box, View.GONE)
+        rv.setViewVisibility(R.id.dc_world_grid_box, View.GONE)
         rv.setViewVisibility(R.id.dc_world_square_box, View.VISIBLE)
 
         val rowIds = intArrayOf(R.id.dc_w_row_0, R.id.dc_w_row_1, R.id.dc_w_row_2, R.id.dc_w_row_3)
@@ -664,12 +860,10 @@ object DesignerClockRenderer {
         val secIds = intArrayOf(R.id.dc_w_sec_0, R.id.dc_w_sec_1, R.id.dc_w_sec_2, R.id.dc_w_sec_3)
         val ampmIds = intArrayOf(R.id.dc_w_ampm_0, R.id.dc_w_ampm_1, R.id.dc_w_ampm_2, R.id.dc_w_ampm_3)
 
-        val count = worldCities.size.coerceIn(1, 4)
         val rowHeightApprox = (boxH - 24f) / count.toFloat()
-        val timeSp = (rowHeightApprox * 0.42f).coerceIn(14f, 26f) * font.worldScale
-        val citySp = (rowHeightApprox * 0.25f).coerceIn(10.5f, 15f)
+        val timeSp = (rowHeightApprox * 0.42f).coerceIn(13.5f, 26f) * font.worldScale
+        val citySp = (rowHeightApprox * 0.25f).coerceIn(10f, 15f)
         val metaSp = (rowHeightApprox * 0.19f).coerceIn(8.5f, 11.5f)
-        val palette = surface.palette
 
         for (i in 0 until 4) {
             if (i >= count) {
@@ -687,9 +881,10 @@ object DesignerClockRenderer {
                 useContainerInk && i == 3 -> palette!!.onTertiaryContainer
                 else -> surface.primaryText
             }
-            val rowSecondary = when {
-                useContainerInk -> ColorUtils.setAlphaComponent(rowPrimary, 200)
-                else -> surface.secondaryText
+            val rowSecondary = if (useContainerInk) {
+                ColorUtils.setAlphaComponent(rowPrimary, 200)
+            } else {
+                surface.secondaryText
             }
 
             if (showCity) {
@@ -711,8 +906,8 @@ object DesignerClockRenderer {
                 val prefix = if (showCity) " • " else ""
                 val p = prefix + patterns.datePattern
                 rv.setString(dateIds[i], "setTimeZone", tzId)
-                rv.setString(dateIds[i], "setFormat12Hour", p)
-                rv.setString(dateIds[i], "setFormat24Hour", p)
+                rv.setCharSequence(dateIds[i], "setFormat12Hour", p)
+                rv.setCharSequence(dateIds[i], "setFormat24Hour", p)
                 rv.setTextViewTextSize(dateIds[i], TypedValue.COMPLEX_UNIT_SP, metaSp)
                 rv.setTextColor(dateIds[i], rowSecondary)
             } else {
@@ -720,15 +915,17 @@ object DesignerClockRenderer {
             }
 
             rv.setString(timeIds[i], "setTimeZone", tzId)
-            rv.setString(timeIds[i], "setFormat12Hour", patterns.time12)
-            rv.setString(timeIds[i], "setFormat24Hour", patterns.time24)
+            rv.setCharSequence(timeIds[i], "setFormat12Hour", patterns.time12)
+            rv.setCharSequence(timeIds[i], "setFormat24Hour", patterns.time24)
             rv.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_SP, timeSp)
             rv.setTextColor(timeIds[i], rowPrimary)
 
             if (showSeconds) {
                 rv.setViewVisibility(secIds[i], View.VISIBLE)
                 rv.setString(secIds[i], "setTimeZone", tzId)
-                rv.setTextViewTextSize(secIds[i], TypedValue.COMPLEX_UNIT_SP, (timeSp * 0.62f).coerceIn(9.5f, 14f))
+                rv.setCharSequence(secIds[i], "setFormat12Hour", ":ss")
+                rv.setCharSequence(secIds[i], "setFormat24Hour", ":ss")
+                rv.setTextViewTextSize(secIds[i], TypedValue.COMPLEX_UNIT_SP, (timeSp * 0.62f).coerceIn(9f, 14f))
                 rv.setTextColor(secIds[i], rowSecondary)
             } else {
                 rv.setViewVisibility(secIds[i], View.GONE)
@@ -737,8 +934,8 @@ object DesignerClockRenderer {
             if (patterns.showAmPm) {
                 rv.setViewVisibility(ampmIds[i], View.VISIBLE)
                 rv.setString(ampmIds[i], "setTimeZone", tzId)
-                rv.setString(ampmIds[i], "setFormat12Hour", patterns.amPm12)
-                rv.setString(ampmIds[i], "setFormat24Hour", patterns.amPm24)
+                rv.setCharSequence(ampmIds[i], "setFormat12Hour", patterns.amPm12)
+                rv.setCharSequence(ampmIds[i], "setFormat24Hour", patterns.amPm24)
                 rv.setTextViewTextSize(ampmIds[i], TypedValue.COMPLEX_UNIT_SP, (timeSp * 0.52f).coerceIn(8.5f, 12f))
                 rv.setTextColor(ampmIds[i], if (useContainerInk) rowPrimary else badgeColor)
             } else {
@@ -755,7 +952,7 @@ object DesignerClockRenderer {
         accent: Int,
         font: DesignerClockCatalog.DesignerClockFont,
     ): Bitmap {
-        val size = 288
+        val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val d = size / 140f
@@ -861,9 +1058,9 @@ object DesignerClockRenderer {
         circleZone: String,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
-        val cal = java.util.Calendar.getInstance(DesignerClockCatalog.resolveTimeZone(circleZone))
-        val hour = cal.get(java.util.Calendar.HOUR)
-        val minute = cal.get(java.util.Calendar.MINUTE)
+        val cal = Calendar.getInstance(DesignerClockCatalog.resolveTimeZone(circleZone))
+        val hour = cal.get(Calendar.HOUR)
+        val minute = cal.get(Calendar.MINUTE)
         val hourRad = Math.toRadians((hour + minute / 60f) * 30.0 - 90.0)
         val minRad = Math.toRadians(minute * 6.0 - 90.0)
 
@@ -917,6 +1114,13 @@ object DesignerClockRenderer {
         if (themeStyle == WidgetThemeStyle.MONOCHROME) return surface.secondaryText
         return accent
     }
+
+    private fun dpToPx(context: Context, dp: Float): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            dp,
+            context.resources.displayMetrics,
+        ).roundToInt()
 
     private fun createClockPendingIntent(context: Context): PendingIntent {
         val alarmIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {

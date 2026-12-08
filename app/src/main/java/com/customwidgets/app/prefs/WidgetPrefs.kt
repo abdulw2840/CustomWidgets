@@ -459,6 +459,10 @@ object WidgetPrefs {
     const val DC_MODE_ANALOG = 1
     const val DC_MODE_WORLD = 2
 
+    const val DC_LAYOUT_AUTO = 0
+    const val DC_LAYOUT_STACKED = 1
+    const val DC_LAYOUT_SPLIT = 2
+
     const val DC_TIME_FORMAT_AUTO = 0
     const val DC_TIME_FORMAT_12H = 1
     const val DC_TIME_FORMAT_24H = 2
@@ -476,6 +480,12 @@ object WidgetPrefs {
         val sp = prefs(context)
         val def = sp.getInt("dc_shape", SHAPE_AUTO)
         return if (widgetId > 0) sp.getInt(dcKey("dc_shape", widgetId), def) else def
+    }
+
+    fun getDesignerClockLayoutStyle(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val def = sp.getInt("dc_layout_style", DC_LAYOUT_AUTO)
+        return if (widgetId > 0) sp.getInt(dcKey("dc_layout_style", widgetId), def) else def
     }
 
     fun getDesignerClockFont(context: Context, widgetId: Int = -1): Int {
@@ -550,6 +560,7 @@ object WidgetPrefs {
         widgetId: Int,
         mode: Int,
         shape: Int,
+        layoutStyle: Int,
         fontId: Int,
         timeFormat: Int,
         showAmPm: Boolean,
@@ -569,6 +580,7 @@ object WidgetPrefs {
         prefs(context).edit().apply {
             putInt("dc_mode", mode)
             putInt("dc_shape", shape)
+            putInt("dc_layout_style", layoutStyle)
             putInt("dc_font", fontId)
             putInt("dc_time_format", timeFormat)
             putBoolean("dc_show_ampm", showAmPm)
@@ -583,6 +595,7 @@ object WidgetPrefs {
             if (widgetId > 0) {
                 putInt(dcKey("dc_mode", widgetId), mode)
                 putInt(dcKey("dc_shape", widgetId), shape)
+                putInt(dcKey("dc_layout_style", widgetId), layoutStyle)
                 putInt(dcKey("dc_font", widgetId), fontId)
                 putInt(dcKey("dc_time_format", widgetId), timeFormat)
                 putBoolean(dcKey("dc_show_ampm", widgetId), showAmPm)
@@ -611,6 +624,7 @@ object WidgetPrefs {
         prefs(context).edit()
             .remove(dcKey("dc_mode", widgetId))
             .remove(dcKey("dc_shape", widgetId))
+            .remove(dcKey("dc_layout_style", widgetId))
             .remove(dcKey("dc_font", widgetId))
             .remove(dcKey("dc_time_format", widgetId))
             .remove(dcKey("dc_show_ampm", widgetId))

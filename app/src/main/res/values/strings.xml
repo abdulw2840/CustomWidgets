@@ -210,6 +210,10 @@
     <string name="dc_config_shape">Shape</string>
     <string name="dc_shape_square">Square</string>
     <string name="dc_shape_circle">Circle</string>
+    <string name="dc_config_variation">Layout variation</string>
+    <string name="dc_var_auto">Adaptive</string>
+    <string name="dc_var_stacked">Stacked</string>
+    <string name="dc_var_split">Split / Strip</string>
     <string name="dc_config_font">Typography &amp; Designer Font</string>
     <string name="dc_pick_font_hint">Choose font style</string>
     <string name="dc_font_summary">%1$s  •  %2$s</string>

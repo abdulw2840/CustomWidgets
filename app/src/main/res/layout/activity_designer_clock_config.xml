@@ -144,6 +144,55 @@
 
                 </RadioGroup>
 
+                <!-- Layout Variation -->
+                <LinearLayout
+                    android:id="@+id/layout_dc_variation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dc_config_variation"
+                        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                    <RadioGroup
+                        android:id="@+id/rg_dc_variation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/rb_dc_var_auto"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/dc_var_auto"
+                            android:textSize="12sp" />
+
+                        <RadioButton
+                            android:id="@+id/rb_dc_var_stacked"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/dc_var_stacked"
+                            android:textSize="12sp" />
+
+                        <RadioButton
+                            android:id="@+id/rb_dc_var_split"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1.15"
+                            android:text="@string/dc_var_split"
+                            android:textSize="12sp" />
+
+                    </RadioGroup>
+
+                </LinearLayout>
+
                 <!-- Font Family Picker -->
                 <TextView
                     android:layout_width="wrap_content"

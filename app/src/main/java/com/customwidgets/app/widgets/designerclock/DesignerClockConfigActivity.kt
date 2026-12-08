@@ -59,6 +59,8 @@ class DesignerClockConfigActivity : AppCompatActivity() {
 
         val rgMode = findViewById<RadioGroup>(R.id.rg_dc_mode)
         val rgShape = findViewById<RadioGroup>(R.id.rg_dc_shape)
+        val variationSection = findViewById<LinearLayout>(R.id.layout_dc_variation)
+        val rgVariation = findViewById<RadioGroup>(R.id.rg_dc_variation)
         val btnPickFont = findViewById<MaterialButton>(R.id.btn_dc_pick_font)
         val rgFormat = findViewById<RadioGroup>(R.id.rg_dc_time_format)
 
@@ -90,6 +92,11 @@ class DesignerClockConfigActivity : AppCompatActivity() {
                 R.id.rb_dc_square
             },
         )
+        when (WidgetPrefs.getDesignerClockLayoutStyle(this, appWidgetId)) {
+            WidgetPrefs.DC_LAYOUT_STACKED -> rgVariation.check(R.id.rb_dc_var_stacked)
+            WidgetPrefs.DC_LAYOUT_SPLIT -> rgVariation.check(R.id.rb_dc_var_split)
+            else -> rgVariation.check(R.id.rb_dc_var_auto)
+        }
         when (WidgetPrefs.getDesignerClockTimeFormat(this, appWidgetId)) {
             WidgetPrefs.DC_TIME_FORMAT_12H -> rgFormat.check(R.id.rb_dc_fmt_12h)
             WidgetPrefs.DC_TIME_FORMAT_24H -> rgFormat.check(R.id.rb_dc_fmt_24h)
@@ -130,6 +137,11 @@ class DesignerClockConfigActivity : AppCompatActivity() {
                 View.VISIBLE
             } else {
                 View.GONE
+            }
+            variationSection.visibility = if (rgShape.checkedRadioButtonId == R.id.rb_dc_circle) {
+                View.GONE
+            } else {
+                View.VISIBLE
             }
         }
 
@@ -212,6 +224,7 @@ class DesignerClockConfigActivity : AppCompatActivity() {
 
         rgMode.setOnCheckedChangeListener { _, _ -> refreshPreview() }
         rgShape.setOnCheckedChangeListener { _, _ -> refreshPreview() }
+        rgVariation.setOnCheckedChangeListener { _, _ -> refreshPreview() }
         rgFormat.setOnCheckedChangeListener { _, _ -> refreshPreview() }
         switchAmPm.setOnCheckedChangeListener { _, _ -> refreshPreview() }
         switchDay.setOnCheckedChangeListener { _, _ -> refreshPreview() }
@@ -265,6 +278,11 @@ class DesignerClockConfigActivity : AppCompatActivity() {
             } else {
                 WidgetPrefs.SHAPE_AUTO
             }
+            val layoutStyle = when (rgVariation.checkedRadioButtonId) {
+                R.id.rb_dc_var_stacked -> WidgetPrefs.DC_LAYOUT_STACKED
+                R.id.rb_dc_var_split -> WidgetPrefs.DC_LAYOUT_SPLIT
+                else -> WidgetPrefs.DC_LAYOUT_AUTO
+            }
             val timeFormat = when (rgFormat.checkedRadioButtonId) {
                 R.id.rb_dc_fmt_12h -> WidgetPrefs.DC_TIME_FORMAT_12H
                 R.id.rb_dc_fmt_24h -> WidgetPrefs.DC_TIME_FORMAT_24H
@@ -289,6 +307,7 @@ class DesignerClockConfigActivity : AppCompatActivity() {
                 widgetId = appWidgetId,
                 mode = mode,
                 shape = shape,
+                layoutStyle = layoutStyle,
                 fontId = selectedFontId,
                 timeFormat = timeFormat,
                 showAmPm = switchAmPm.isChecked,

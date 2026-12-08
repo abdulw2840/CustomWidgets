@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/widget_text_secondary"
+        android:strokeWidth="2.5"
+        android:pathData="M48,7a41,41 0,1 0,0 82a41,41 0,1 0,0 -82z" />
+    <!-- 12 / 3 / 6 / 9 ticks -->
+    <path
+        android:strokeColor="@color/widget_text_primary"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2"
+        android:pathData="M48,12 L48,18 M84,48 L78,48 M48,84 L48,78 M12,48 L18,48" />
+    <!-- Hour & minute hands -->
+    <path
+        android:strokeColor="@color/widget_text_primary"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.2"
+        android:pathData="M48,48 L33,36" />
+    <path
+        android:strokeColor="@color/widget_text_primary"
+        android:strokeLineCap="round"
+        android:strokeWidth="3"
+        android:pathData="M48,48 L67,29" />
+    <path
+        android:fillColor="@color/widget_text_primary"
+        android:pathData="M48,44a4,4 0,1 0,0 8a4,4 0,1 0,0 -8z" />
+</vector>

@@ -2,31 +2,21 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="6dp">
+    android:padding="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/weather_square_you_background"
-        android:gravity="center"
-        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:padding="12dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/outfit_variable"
-            android:text="MATERIAL YOU"
-            android:textColor="@color/widget_you_primary"
-            android:textSize="8.5sp"
-            android:textStyle="bold" />
-
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="bottom"
-            android:orientation="horizontal">
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
@@ -35,35 +25,32 @@
                 android:includeFontPadding="false"
                 android:text="10:42"
                 android:textColor="@color/widget_you_on_surface"
-                android:textSize="36sp"
+                android:textSize="28sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginBottom="4dp"
-                android:background="@drawable/ringer_slot_active_you"
-                android:fontFamily="@font/outfit_variable"
-                android:paddingStart="5dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="5dp"
-                android:paddingBottom="2dp"
-                android:text="AM"
-                android:textColor="@color/widget_you_on_primary"
-                android:textSize="9sp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/dc_preview_chip_you"
+                android:fontFamily="@font/googlesansflex_variable"
+                android:paddingStart="8dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="3dp"
+                android:text="Mon, 8 Dec"
+                android:textColor="@color/widget_you_on_primary_container"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
         </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:fontFamily="@font/googlesansflex_variable"
-            android:text="Mon, 8 Dec"
-            android:textColor="@color/widget_you_on_surface_variant"
-            android:textSize="11.5sp" />
+        <ImageView
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/dc_preview_scallop_dial_you" />
 
     </LinearLayout>
 
