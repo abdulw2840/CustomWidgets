@@ -48,6 +48,7 @@ abstract class BaseVitalsWidgetProvider(
             VitalsWidgetProvider::class.java to WidgetThemeStyle.COLOR,
             VitalsMonochromeWidgetProvider::class.java to WidgetThemeStyle.MONOCHROME,
             VitalsMaterialYouWidgetProvider::class.java to WidgetThemeStyle.MATERIAL_YOU,
+            VitalsLiquidGlassWidgetProvider::class.java to WidgetThemeStyle.LIQUID_GLASS,
         )
 
         fun updateAllActive(
@@ -99,6 +100,7 @@ abstract class BaseVitalsWidgetProvider(
             val bitmap = VitalsRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
+                widgetId = widgetId,
                 boxWidthDp = boxW,
                 boxHeightDp = boxH,
                 waveProgress = waveProgress,
@@ -129,3 +131,5 @@ class VitalsWidgetProvider : BaseVitalsWidgetProvider(WidgetThemeStyle.COLOR)
 class VitalsMonochromeWidgetProvider : BaseVitalsWidgetProvider(WidgetThemeStyle.MONOCHROME)
 
 class VitalsMaterialYouWidgetProvider : BaseVitalsWidgetProvider(WidgetThemeStyle.MATERIAL_YOU)
+
+class VitalsLiquidGlassWidgetProvider : BaseVitalsWidgetProvider(WidgetThemeStyle.LIQUID_GLASS)

@@ -1,31 +1,44 @@
 package com.customwidgets.app.widgets
 
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Build
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
+import com.customwidgets.app.prefs.WidgetPrefs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * Shared drawing primitives, cached Typefaces, reusable scratch objects, and surface tokens
- * across all CustomWidgets Canvas renderers. Eliminates duplicated Paint/text boilerplate
- * and avoids per-frame allocations during 25fps+ RemoteViews animations.
+ * across all CustomWidgets Canvas renderers. Supports Solid, Translucent, True Optical Liquid Glass,
+ * and wallpaper-aware dynamic foreground contrast.
  */
 object WidgetCanvasUtils {
 
     val SANS_MEDIUM_BOLD: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
     val SANS_MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     val SANS_REGULAR: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+
+    data class WallpaperVisualHint(
+        val isLightWallpaper: Boolean,
+        val luminance: Float,
+        val tintArgb: Int,
+    )
 
     data class SurfaceColors(
         val isDark: Boolean,
@@ -35,6 +48,14 @@ object WidgetCanvasUtils {
         val outline: Int,
         val primaryText: Int,
         val secondaryText: Int,
+        val isTranslucent: Boolean = false,
+        val isLiquidGlass: Boolean = false,
+        val surfaceAlphaRatio: Float = 1f,
+        val wallpaperIsLight: Boolean = !isDark,
+        val wallpaperTint: Int = Color.TRANSPARENT,
+        val textOnLight: Boolean = !isDark,
+        val textShadowRadiusDp: Float = 0f,
+        val textShadowColor: Int = Color.TRANSPARENT,
     )
 
     class RenderScratch {
@@ -92,41 +113,202 @@ object WidgetCanvasUtils {
         override fun initialValue(): RenderScratch = RenderScratch()
     }
 
-    fun scratch(): RenderScratch = threadScratch.get()!!
+    fun scratch(): RenderScratch = threadScratch.get()!!.apply {
+        fillPaint.shader = null
+        strokePaint.shader = null
+        strokePaint.pathEffect = null
+        textPaint.clearShadowLayer()
+        textPaint.shader = null
+    }
 
-    fun resolveSurfaceColors(context: Context, themeStyle: WidgetThemeStyle): SurfaceColors {
+    /** Samples system wallpaper luminance & primary hue without storage permission (API 27+). */
+    fun resolveWallpaperHint(
+        context: Context,
+        isDarkFallback: Boolean = WidgetMaterialYouPalette.isNightMode(context),
+    ): WallpaperVisualHint {
+        val defaultLum = if (isDarkFallback) 0.14f else 0.84f
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+            return WallpaperVisualHint(!isDarkFallback, defaultLum, Color.TRANSPARENT)
+        }
+        val colors = runCatching {
+            WallpaperManager.getInstance(context.applicationContext)
+                ?.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+        }.getOrNull() ?: return WallpaperVisualHint(!isDarkFallback, defaultLum, Color.TRANSPARENT)
+
+        val primaryArgb = colors.primaryColor.toArgb()
+        val secondaryArgb = colors.secondaryColor?.toArgb()
+        val lumPrimary = ColorUtils.calculateLuminance(primaryArgb).toFloat()
+        val weightedLum = if (secondaryArgb != null) {
+            lumPrimary * 0.68f + ColorUtils.calculateLuminance(secondaryArgb).toFloat() * 0.32f
+        } else {
+            lumPrimary
+        }.coerceIn(0.06f, 0.94f)
+
+        val supportsDarkText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+        } else {
+            weightedLum > 0.48f
+        }
+        val effectiveLum = if (supportsDarkText) max(weightedLum, 0.66f) else weightedLum
+        return WallpaperVisualHint(
+            isLightWallpaper = supportsDarkText || effectiveLum > 0.48f,
+            luminance = effectiveLum,
+            tintArgb = primaryArgb,
+        )
+    }
+
+    /** Computes adaptive primary & secondary text colors for XML views like Google Sans Clock. */
+    fun resolveWallpaperAdaptiveTextColors(
+        context: Context,
+        widgetId: Int,
+        fallbackDarkText: Boolean,
+    ): Pair<Int, Int> {
+        val contrastPref = WidgetPrefs.getTextContrastMode(context, widgetId)
+        val surfaceMode = WidgetPrefs.getRawSurfaceModeOverride(context, widgetId)
+        val textOnLight = when (contrastPref) {
+            WidgetPrefs.TEXT_CONTRAST_LIGHT -> false
+            WidgetPrefs.TEXT_CONTRAST_DARK -> true
+            else -> if (surfaceMode == WidgetPrefs.SURFACE_MODE_DEFAULT) {
+                fallbackDarkText
+            } else {
+                val sc = resolveSurfaceColors(context, WidgetThemeStyle.LIQUID_GLASS, widgetId)
+                sc.textOnLight
+            }
+        }
+        val primary = if (textOnLight) Color.rgb(18, 20, 26) else Color.WHITE
+        val secondary = if (textOnLight) Color.argb(228, 24, 28, 36) else Color.argb(236, 255, 255, 255)
+        return primary to secondary
+    }
+
+    fun resolveSurfaceColors(
+        context: Context,
+        themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
+    ): SurfaceColors {
         val isDark = WidgetMaterialYouPalette.isNightMode(context)
         val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
             WidgetMaterialYouPalette.resolve(context, isDark)
         } else {
             null
         }
-        val surface = when {
+        val effectiveMode = WidgetPrefs.getEffectiveSurfaceMode(context, widgetId, themeStyle)
+        val opacityPct = WidgetPrefs.getSurfaceOpacityPct(context, widgetId, effectiveMode)
+        val isLiquidGlass = effectiveMode == WidgetPrefs.SURFACE_MODE_LIQUID_GLASS
+        val isTranslucent =
+            isLiquidGlass || effectiveMode == WidgetPrefs.SURFACE_MODE_TRANSLUCENT || opacityPct < 100
+        val alphaRatio = if (!isTranslucent) 1f else (opacityPct / 100f).coerceIn(0f, 1f)
+
+        val wpHint = if (isTranslucent) {
+            resolveWallpaperHint(context, isDark)
+        } else {
+            WallpaperVisualHint(!isDark, if (isDark) 0.14f else 0.84f, Color.TRANSPARENT)
+        }
+
+        val glassCausticHue = when {
+            wpHint.tintArgb != Color.TRANSPARENT -> wpHint.tintArgb
+            isDark -> Color.rgb(118, 184, 255)
+            else -> Color.rgb(160, 212, 255)
+        }
+
+        val baseSurface = when {
             palette != null -> palette.surface
+            isLiquidGlass -> if (isDark) {
+                ColorUtils.blendARGB(Color.rgb(18, 23, 34), glassCausticHue, 0.16f)
+            } else {
+                ColorUtils.blendARGB(Color.rgb(238, 245, 255), glassCausticHue, 0.14f)
+            }
             isDark -> Color.rgb(24, 25, 29)
             else -> Color.rgb(244, 245, 247)
         }
+
+        val baseCardLum = ColorUtils.calculateLuminance(baseSurface).toFloat()
+        val effectiveBgLum = wpHint.luminance * (1f - alphaRatio) + baseCardLum * alphaRatio
+        val textContrastPref = WidgetPrefs.getTextContrastMode(context, widgetId)
+        val textOnLight = when (textContrastPref) {
+            WidgetPrefs.TEXT_CONTRAST_LIGHT -> false
+            WidgetPrefs.TEXT_CONTRAST_DARK -> true
+            else -> if (!isTranslucent) !isDark else effectiveBgLum > 0.45f
+        }
+
+        val surface = if (!isTranslucent) {
+            baseSurface
+        } else {
+            val bgAlpha = if (isLiquidGlass) {
+                (16 + (alphaRatio * 204f).roundToInt()).coerceIn(0, 235)
+            } else {
+                (alphaRatio * 246f).roundToInt().coerceIn(0, 248)
+            }
+            ColorUtils.setAlphaComponent(baseSurface, bgAlpha)
+        }
+
         val surfaceVariant = when {
-            palette != null -> palette.surfaceVariant
-            isDark -> Color.rgb(34, 36, 41)
-            else -> Color.rgb(233, 235, 239)
+            !isTranslucent -> when {
+                palette != null -> palette.surfaceVariant
+                isDark -> Color.rgb(34, 36, 41)
+                else -> Color.rgb(233, 235, 239)
+            }
+            else -> {
+                val slotBase = if (textOnLight) Color.rgb(16, 20, 28) else Color.rgb(246, 249, 255)
+                val slotAlpha = if (isLiquidGlass) {
+                    (34 + (alphaRatio * 72f).roundToInt()).coerceIn(28, 148)
+                } else {
+                    (28 + (alphaRatio * 102f).roundToInt()).coerceIn(24, 165)
+                }
+                ColorUtils.setAlphaComponent(slotBase, slotAlpha)
+            }
         }
+
         val outline = when {
-            palette != null ->
-                ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
-            isDark -> Color.argb(46, 255, 255, 255)
-            else -> Color.argb(30, 0, 0, 0)
+            !isTranslucent -> when {
+                palette != null ->
+                    ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
+                isDark -> Color.argb(46, 255, 255, 255)
+                else -> Color.argb(30, 0, 0, 0)
+            }
+            isLiquidGlass -> Color.argb(if (textOnLight) 165 else 185, 255, 255, 255)
+            opacityPct <= 4 -> Color.TRANSPARENT
+            else -> ColorUtils.setAlphaComponent(
+                if (textOnLight) Color.rgb(20, 24, 32) else Color.WHITE,
+                (34 + (alphaRatio * 64f).roundToInt()).coerceIn(24, 118),
+            )
         }
+
         val primaryText = when {
-            palette != null -> palette.onSurface
-            isDark -> Color.rgb(240, 242, 246)
-            else -> Color.rgb(24, 26, 30)
+            !isTranslucent -> when {
+                palette != null -> palette.onSurface
+                isDark -> Color.rgb(240, 242, 246)
+                else -> Color.rgb(24, 26, 30)
+            }
+            textOnLight -> Color.rgb(15, 18, 24)
+            else -> Color.WHITE
         }
+
         val secondaryText = when {
-            palette != null -> palette.onSurfaceVariant
-            isDark -> Color.rgb(174, 180, 192)
-            else -> Color.rgb(92, 99, 112)
+            !isTranslucent -> when {
+                palette != null -> palette.onSurfaceVariant
+                isDark -> Color.rgb(174, 180, 192)
+                else -> Color.rgb(92, 99, 112)
+            }
+            else -> {
+                val subAlpha = (212f + (1f - alphaRatio) * 38f).roundToInt().coerceIn(210, 248)
+                if (textOnLight) {
+                    ColorUtils.setAlphaComponent(Color.rgb(24, 28, 36), subAlpha)
+                } else {
+                    ColorUtils.setAlphaComponent(Color.rgb(240, 244, 252), subAlpha)
+                }
+            }
         }
+
+        val clarityBoost = if (!isTranslucent) 0f else (0.35f + (1f - alphaRatio) * 0.65f).coerceIn(0f, 1f)
+        val shadowRadiusDp = if (!isTranslucent) 0f else (1.3f + 2.1f * clarityBoost)
+        val shadowColor = if (!isTranslucent) {
+            Color.TRANSPARENT
+        } else if (textOnLight) {
+            Color.argb((120f * clarityBoost).roundToInt().coerceIn(0, 255), 255, 255, 255)
+        } else {
+            Color.argb((175f * clarityBoost).roundToInt().coerceIn(0, 255), 0, 0, 0)
+        }
+
         return SurfaceColors(
             isDark = isDark,
             palette = palette,
@@ -135,7 +317,29 @@ object WidgetCanvasUtils {
             outline = outline,
             primaryText = primaryText,
             secondaryText = secondaryText,
+            isTranslucent = isTranslucent,
+            isLiquidGlass = isLiquidGlass,
+            surfaceAlphaRatio = alphaRatio,
+            wallpaperIsLight = wpHint.isLightWallpaper,
+            wallpaperTint = glassCausticHue,
+            textOnLight = textOnLight,
+            textShadowRadiusDp = shadowRadiusDp,
+            textShadowColor = shadowColor,
         )
+    }
+
+    /** Applies soft contrast-protecting shadow on text when widgets are transparent or Liquid Glass. */
+    fun applyReadableTextStyle(paint: Paint, colors: SurfaceColors, density: Float) {
+        if (colors.textShadowRadiusDp > 0.1f && Color.alpha(colors.textShadowColor) > 0) {
+            paint.setShadowLayer(
+                colors.textShadowRadiusDp * density,
+                0f,
+                if (colors.textOnLight) 0.45f * density else 0.9f * density,
+                colors.textShadowColor,
+            )
+        } else {
+            paint.clearShadowLayer()
+        }
     }
 
     fun computePillRect(
@@ -166,14 +370,197 @@ object WidgetCanvasUtils {
         density: Float,
         scratch: RenderScratch = scratch(),
     ) {
+        if (colors.isLiquidGlass) {
+            drawLiquidGlassRoundedRect(canvas, rect, cornerRadius, colors, density, scratch)
+            return
+        }
         scratch.fillPaint.shader = null
-        scratch.fillPaint.color = colors.surface
+        if (Color.alpha(colors.surface) > 0) {
+            scratch.fillPaint.color = colors.surface
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.fillPaint)
+        }
+        if (Color.alpha(colors.outline) > 0) {
+            scratch.strokePaint.shader = null
+            scratch.strokePaint.pathEffect = null
+            scratch.strokePaint.strokeWidth = 1f * density
+            scratch.strokePaint.color = colors.outline
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.strokePaint)
+        }
+    }
+
+    fun drawCircleSurface(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        colors: SurfaceColors,
+        density: Float,
+        scratch: RenderScratch = scratch(),
+    ) {
+        if (colors.isLiquidGlass) {
+            val box = scratch.rectC.apply { set(cx - radius, cy - radius, cx + radius, cy + radius) }
+            drawLiquidGlassRoundedRect(canvas, box, radius, colors, density, scratch)
+            return
+        }
+        scratch.fillPaint.shader = null
+        if (Color.alpha(colors.surface) > 0) {
+            scratch.fillPaint.color = colors.surface
+            canvas.drawCircle(cx, cy, radius, scratch.fillPaint)
+        }
+        if (Color.alpha(colors.outline) > 0) {
+            scratch.strokePaint.shader = null
+            scratch.strokePaint.pathEffect = null
+            scratch.strokePaint.strokeWidth = 1f * density
+            scratch.strokePaint.color = colors.outline
+            canvas.drawCircle(cx, cy, radius, scratch.strokePaint)
+        }
+    }
+
+    /** Delicate optical sheen + specular rim for nested tiles/slots in Liquid Glass widgets. */
+    fun drawInnerGlassPill(
+        canvas: Canvas,
+        rect: RectF,
+        cornerRadius: Float,
+        fillColor: Int,
+        colors: SurfaceColors,
+        density: Float,
+        scratch: RenderScratch = scratch(),
+    ) {
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = fillColor
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.fillPaint)
+        if (!colors.isLiquidGlass) return
+
+        scratch.fillPaint.shader = LinearGradient(
+            rect.left,
+            rect.top,
+            rect.left,
+            rect.centerY() + rect.height() * 0.25f,
+            intArrayOf(
+                Color.argb(if (colors.textOnLight) 72 else 46, 255, 255, 255),
+                Color.TRANSPARENT,
+            ),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.fillPaint)
+        scratch.fillPaint.shader = null
 
         scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeWidth = 1f * density
-        scratch.strokePaint.color = colors.outline
+        scratch.strokePaint.strokeWidth = 0.85f * density
+        scratch.strokePaint.shader = LinearGradient(
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+            intArrayOf(
+                Color.argb(if (colors.textOnLight) 165 else 155, 255, 255, 255),
+                Color.argb(28, 255, 255, 255),
+                Color.argb(if (colors.textOnLight) 95 else 110, 255, 255, 255),
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP,
+        )
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.strokePaint)
+        scratch.strokePaint.shader = null
+    }
+
+    /**
+     * Renders an optical multi-layer Liquid Glass lens surface:
+     * translucent base + diagonal chromatic refraction gradient + curved upper specular glint
+     * + contrast edge ring + asymmetric 3D specular rim.
+     */
+    private fun drawLiquidGlassRoundedRect(
+        canvas: Canvas,
+        rect: RectF,
+        cornerRadius: Float,
+        colors: SurfaceColors,
+        density: Float,
+        scratch: RenderScratch,
+    ) {
+        val clipPath = scratch.path
+        clipPath.reset()
+        clipPath.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW)
+
+        canvas.save()
+        canvas.clipPath(clipPath)
+
+        // 1. Base translucent glass body
+        scratch.fillPaint.shader = null
+        if (Color.alpha(colors.surface) > 0) {
+            scratch.fillPaint.color = colors.surface
+            canvas.drawRect(rect, scratch.fillPaint)
+        }
+
+        // 2. Diagonal chromatic refraction gradient
+        val topSpecAlpha = if (colors.textOnLight) 128 else 82
+        val midAlpha = (14 + 28 * colors.surfaceAlphaRatio).roundToInt().coerceIn(8, 56)
+        val botBounceAlpha = if (colors.textOnLight) 84 else 48
+        val caustic = if (colors.wallpaperTint != Color.TRANSPARENT) {
+            colors.wallpaperTint
+        } else {
+            Color.rgb(125, 200, 255)
+        }
+        scratch.fillPaint.shader = LinearGradient(
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+            intArrayOf(
+                Color.argb(topSpecAlpha, 255, 255, 255),
+                Color.argb(midAlpha, 226, 240, 255),
+                ColorUtils.setAlphaComponent(caustic, if (colors.textOnLight) 34 else 44),
+                Color.argb(botBounceAlpha, 255, 255, 255),
+            ),
+            floatArrayOf(0f, 0.36f, 0.74f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(rect, scratch.fillPaint)
+
+        // 3. Curved upper lens catchlight
+        val glintBottom = rect.top + rect.height() * 0.48f
+        scratch.fillPaint.shader = LinearGradient(
+            rect.centerX(),
+            rect.top,
+            rect.centerX(),
+            glintBottom,
+            intArrayOf(
+                Color.argb(if (colors.textOnLight) 108 else 64, 255, 255, 255),
+                Color.TRANSPARENT,
+            ),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(rect.left, rect.top, rect.right, glintBottom, scratch.fillPaint)
+        scratch.fillPaint.shader = null
+        canvas.restore()
+
+        // 4. Outer contrast hair-ring so glass edges stay sharp even over bright wallpapers
+        scratch.strokePaint.shader = null
+        scratch.strokePaint.pathEffect = null
+        scratch.strokePaint.strokeWidth = 0.7f * density
+        scratch.strokePaint.color = Color.argb(if (colors.textOnLight) 54 else 32, 0, 0, 0)
+        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.strokePaint)
+
+        // 5. 3D asymmetric specular glass rim
+        scratch.strokePaint.strokeWidth = 1.25f * density
+        scratch.strokePaint.shader = LinearGradient(
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+            intArrayOf(
+                Color.argb(if (colors.textOnLight) 232 else 225, 255, 255, 255),
+                Color.argb(38, 255, 255, 255),
+                Color.argb(26, 255, 255, 255),
+                ColorUtils.setAlphaComponent(caustic, 115),
+                Color.argb(if (colors.textOnLight) 185 else 155, 255, 255, 255),
+            ),
+            floatArrayOf(0f, 0.30f, 0.55f, 0.78f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.strokePaint)
+        scratch.strokePaint.shader = null
     }
 
     fun drawDotHalo(

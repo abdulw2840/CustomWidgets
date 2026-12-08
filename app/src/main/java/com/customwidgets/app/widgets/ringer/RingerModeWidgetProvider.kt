@@ -71,6 +71,7 @@ abstract class BaseRingerModeWidgetProvider(
             RingerModeWidgetProvider::class.java to WidgetThemeStyle.COLOR,
             RingerModeMonochromeWidgetProvider::class.java to WidgetThemeStyle.MONOCHROME,
             RingerModeMaterialYouWidgetProvider::class.java to WidgetThemeStyle.MATERIAL_YOU,
+            RingerModeLiquidGlassWidgetProvider::class.java to WidgetThemeStyle.LIQUID_GLASS,
         )
 
         fun hasAnyActiveWidgets(context: Context): Boolean {
@@ -135,6 +136,7 @@ abstract class BaseRingerModeWidgetProvider(
             val rendered = RingerModePillRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
+                widgetId = widgetId,
                 activeIndex = activeIndex,
                 boxWidthDp = boxWidthDp,
                 boxHeightDp = boxHeightDp,
@@ -210,3 +212,6 @@ class RingerModeMonochromeWidgetProvider :
 
 class RingerModeMaterialYouWidgetProvider :
     BaseRingerModeWidgetProvider(WidgetThemeStyle.MATERIAL_YOU)
+
+class RingerModeLiquidGlassWidgetProvider :
+    BaseRingerModeWidgetProvider(WidgetThemeStyle.LIQUID_GLASS)

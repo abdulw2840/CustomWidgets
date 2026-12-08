@@ -67,6 +67,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             QuickTogglesWidgetProvider::class.java to WidgetThemeStyle.COLOR,
             QuickTogglesMonochromeWidgetProvider::class.java to WidgetThemeStyle.MONOCHROME,
             QuickTogglesMaterialYouWidgetProvider::class.java to WidgetThemeStyle.MATERIAL_YOU,
+            QuickTogglesLiquidGlassWidgetProvider::class.java to WidgetThemeStyle.LIQUID_GLASS,
         )
 
         fun hasAnyActiveWidgets(context: Context): Boolean {
@@ -133,6 +134,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             val rendered = QuickTogglesRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
+                widgetId = widgetId,
                 state = state,
                 boxWidthDp = boxW,
                 boxHeightDp = boxH,
@@ -193,3 +195,6 @@ class QuickTogglesMonochromeWidgetProvider :
 
 class QuickTogglesMaterialYouWidgetProvider :
     BaseQuickTogglesWidgetProvider(WidgetThemeStyle.MATERIAL_YOU)
+
+class QuickTogglesLiquidGlassWidgetProvider :
+    BaseQuickTogglesWidgetProvider(WidgetThemeStyle.LIQUID_GLASS)

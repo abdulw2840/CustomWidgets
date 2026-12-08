@@ -48,14 +48,16 @@ object WeatherCanvasRenderer {
             WidgetThemeStyle.MATERIAL_YOU -> Color.rgb(255, 193, 48).let { warm ->
                 if (palette != null && !isDark) ColorUtils.blendARGB(warm, palette.tertiary, 0.25f) else warm
             }
-            WidgetThemeStyle.COLOR -> Color.rgb(255, 186, 26)
+            WidgetThemeStyle.COLOR,
+            WidgetThemeStyle.LIQUID_GLASS -> Color.rgb(255, 186, 26)
         }
         val moonColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> monoInk
             WidgetThemeStyle.MATERIAL_YOU -> Color.rgb(255, 213, 79).let { lunar ->
                 if (palette != null && !isDark) ColorUtils.blendARGB(lunar, palette.primary, 0.35f) else lunar
             }
-            WidgetThemeStyle.COLOR -> Color.rgb(255, 213, 79)
+            WidgetThemeStyle.COLOR,
+            WidgetThemeStyle.LIQUID_GLASS -> Color.rgb(255, 213, 79)
         }
         val cloudColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME ->
@@ -65,22 +67,26 @@ object WeatherCanvasRenderer {
                 isDark -> ColorUtils.blendARGB(palette.onSurface, palette.primary, 0.25f)
                 else -> ColorUtils.blendARGB(palette.onSurfaceVariant, palette.primary, 0.3f)
             }
-            WidgetThemeStyle.COLOR -> when {
-                forceLightOnDarkBg -> Color.rgb(232, 238, 248)
+            WidgetThemeStyle.COLOR,
+            WidgetThemeStyle.LIQUID_GLASS -> when {
+                forceLightOnDarkBg -> Color.rgb(236, 242, 252)
                 isDark -> Color.rgb(222, 228, 238)
-                else -> Color.rgb(116, 128, 148)
+                else -> Color.rgb(112, 126, 148)
             }
         }
         val rainColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> monoInk
             WidgetThemeStyle.MATERIAL_YOU -> palette?.primary ?: Color.rgb(79, 172, 254)
-            WidgetThemeStyle.COLOR ->
+            WidgetThemeStyle.COLOR,
+            WidgetThemeStyle.LIQUID_GLASS ->
                 if (forceLightOnDarkBg) Color.rgb(125, 203, 255) else Color.rgb(66, 165, 245)
         }
         val snowColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> monoInk
             WidgetThemeStyle.MATERIAL_YOU -> palette?.secondary ?: Color.rgb(165, 235, 248)
-            WidgetThemeStyle.COLOR -> Color.rgb(168, 235, 248)
+            WidgetThemeStyle.COLOR,
+            WidgetThemeStyle.LIQUID_GLASS ->
+                if (forceLightOnDarkBg) Color.rgb(212, 244, 255) else Color.rgb(92, 178, 216)
         }
         val boltColor =
             if (themeStyle == WidgetThemeStyle.MONOCHROME) monoInk else Color.rgb(255, 213, 79)

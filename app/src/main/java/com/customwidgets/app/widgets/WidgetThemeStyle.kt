@@ -7,11 +7,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.customwidgets.app.prefs.WidgetPrefs
 
-/** Visual theme variants across custom widgets (Color, Monochrome, Material You). */
+/** Visual theme variants across custom widgets (Color, Monochrome, Material You, Liquid Glass). */
 enum class WidgetThemeStyle {
     COLOR,
     MONOCHROME,
     MATERIAL_YOU,
+    LIQUID_GLASS,
 }
 
 /**

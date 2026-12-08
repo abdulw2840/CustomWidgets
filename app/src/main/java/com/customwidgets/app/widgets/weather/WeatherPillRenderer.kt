@@ -21,6 +21,7 @@ object WeatherPillRenderer {
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
         boxWidthDp: Float,
         boxHeightDp: Float,
         isRefreshing: Boolean = false,
@@ -55,7 +56,7 @@ object WeatherPillRenderer {
         )
         val pillH = pillRect.height()
 
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val isDark = surface.isDark
         val palette = surface.palette
 
@@ -86,6 +87,7 @@ object WeatherPillRenderer {
         tempPaint.textAlign = Paint.Align.LEFT
         tempPaint.textSize = pillH * 0.30f
         tempPaint.color = surface.primaryText
+        WidgetCanvasUtils.applyReadableTextStyle(tempPaint, surface, d)
 
         val conditionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_REGULAR
@@ -93,6 +95,7 @@ object WeatherPillRenderer {
             textSize = pillH * 0.21f
             color = surface.secondaryText
         }
+        WidgetCanvasUtils.applyReadableTextStyle(conditionPaint, surface, d)
 
         val maxContentWidth = (pillRect.width() - innerPad * 2f)
             .coerceAtLeast(iconSize + iconTextGap + 24f * d)
@@ -117,7 +120,7 @@ object WeatherPillRenderer {
             wmoCode = wmoCode,
             isDay = isDay,
             themeStyle = themeStyle,
-            isDark = isDark,
+            isDark = if (surface.isTranslucent) !surface.textOnLight else isDark,
             palette = palette,
             animT = animT,
             density = d,
@@ -125,6 +128,7 @@ object WeatherPillRenderer {
             iconStrokePaint = scratch.strokePaint,
             arcRect = scratch.rectB,
             shapePath = scratch.path,
+            forceLightOnDarkBg = surface.isTranslucent && !surface.textOnLight,
         )
 
         val tempFm = tempPaint.fontMetrics

@@ -45,6 +45,7 @@ object VitalsRenderer {
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
         boxWidthDp: Float,
         boxHeightDp: Float,
         waveProgress: Float = 1f,
@@ -70,7 +71,7 @@ object VitalsRenderer {
         val scratch = WidgetCanvasUtils.scratch()
 
         val snap = VitalsController.readLocalSnapshot(context)
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val isMaterialYou = themeStyle == WidgetThemeStyle.MATERIAL_YOU && surface.palette != null
         val fahrenheit = WidgetPrefs.isVitalsFahrenheit(context)
         val showPower = WidgetPrefs.isVitalsShowPower(context)
@@ -212,11 +213,13 @@ object VitalsRenderer {
         }
 
         val p = scratch.textPaint
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_REGULAR
             textAlign = Paint.Align.LEFT
             color = surface.secondaryText
         }
+        WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
 
         val rest = metrics.drop(1)
         if (widePill && rest.isNotEmpty()) {
@@ -561,6 +564,7 @@ object VitalsRenderer {
 
         val p = scratch.textPaint
         p.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
 
         // 1. Top row: Micro icon + metric title
         val topH = (totalH * 0.24f).coerceIn(9f * d, 14f * d)
@@ -708,6 +712,7 @@ object VitalsRenderer {
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         p.color = metric.cardFg
         p.textAlign = Paint.Align.RIGHT
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         p.textSize = (rowH * 0.34f).coerceIn(10.5f * d, 18f * d)
         val vFm = p.fontMetrics
         val valX = row.right - pad
@@ -764,21 +769,20 @@ object VitalsRenderer {
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = if (isMaterialYou && surface.palette != null) {
-            surface.palette.surfaceContainer
-        } else {
-            surface.surface
+        if (!isMaterialYou || surface.isTranslucent) {
+            WidgetCanvasUtils.drawRoundedSurface(canvas, rect, cornerRadius, surface, d, scratch)
+            return
         }
+        scratch.fillPaint.shader = null
+        scratch.fillPaint.color = surface.palette!!.surfaceContainer
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.fillPaint)
 
         scratch.strokePaint.pathEffect = null
         scratch.strokePaint.strokeWidth = 1f * d
-        scratch.strokePaint.color = if (isMaterialYou && surface.palette != null) {
-            ColorUtils.setAlphaComponent(surface.palette.outline, if (surface.isDark) 58 else 68)
-        } else {
-            surface.outline
-        }
+        scratch.strokePaint.color = ColorUtils.setAlphaComponent(
+            surface.palette.outline,
+            if (surface.isDark) 58 else 68,
+        )
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.strokePaint)
     }
 
@@ -792,6 +796,10 @@ object VitalsRenderer {
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
+        if (surface.isLiquidGlass) {
+            WidgetCanvasUtils.drawInnerGlassPill(canvas, tile, cornerRadius, metric.cardBg, surface, d, scratch)
+            return
+        }
         scratch.fillPaint.shader = null
         scratch.fillPaint.color = metric.cardBg
         canvas.drawRoundRect(tile, cornerRadius, cornerRadius, scratch.fillPaint)
@@ -906,11 +914,11 @@ object VitalsRenderer {
         themeStyle: WidgetThemeStyle,
         surface: WidgetCanvasUtils.SurfaceColors,
     ): List<InfoMetric> {
-        val pal = surface.palette
+        val pal = if (surface.isTranslucent) null else surface.palette
         val isMono = themeStyle == WidgetThemeStyle.MONOCHROME
-        val monoInk = if (surface.isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+        val monoInk = if (surface.isTranslucent) surface.primaryText else if (surface.isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
         val defaultBg = surface.surfaceVariant
-        val defaultTrack = ColorUtils.setAlphaComponent(surface.outline, 85)
+        val defaultTrack = ColorUtils.setAlphaComponent(surface.outline, if (surface.isTranslucent) 95 else 85)
 
         val tempStr = VitalsController.formatTemp(snap.batteryTempC, fahrenheit)
         val battSub = if (showPower && snap.batteryWatts != null && snap.currentMa != null) {

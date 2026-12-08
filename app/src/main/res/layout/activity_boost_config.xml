@@ -12,17 +12,21 @@
         app:cardCornerRadius="28dp"
         app:cardElevation="6dp">
 
-        <LinearLayout
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="24dp">
+            android:layout_height="wrap_content">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/boost_config_title"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                android:orientation="vertical"
+                android:padding="24dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/boost_config_title"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -87,6 +91,8 @@
 
             </RadioGroup>
 
+            <include layout="@layout/include_widget_appearance" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_boost_haptics"
                 android:layout_width="match_parent"
@@ -126,6 +132,8 @@
                 android:text="@string/save_and_apply" />
 
         </LinearLayout>
+
+        </ScrollView>
 
     </com.google.android.material.card.MaterialCardView>
 

@@ -30,6 +30,7 @@ object WeatherSquareRenderer {
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
         boxWidthDp: Float,
         boxHeightDp: Float,
         isRefreshing: Boolean = false,
@@ -81,55 +82,81 @@ object WeatherSquareRenderer {
         val humidity = WidgetPrefs.getCachedHumidity(context)
         val forecast = WeatherFormatter.decodeForecast(WidgetPrefs.getCachedForecast(context))
 
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val isDark = surface.isDark
         val palette = surface.palette
-        val forceLightOnDarkBg = themeStyle == WidgetThemeStyle.COLOR
+        val forceLightOnDarkBg =
+            (themeStyle == WidgetThemeStyle.COLOR && !surface.isTranslucent) ||
+                (surface.isTranslucent && !surface.textOnLight)
 
         canvas.save()
         canvas.scale(pressScale, pressScale, cardRect.centerX(), cardRect.centerY())
 
         val cornerRadius = min(cw, ch) * 0.16f
-        val (bgTop, bgBottom, orbColor) =
-            resolveBackgroundColors(themeStyle, isDark, palette, wmoCode, isDay)
-
         val bgPaint = scratch.fillPaint
-        bgPaint.shader = LinearGradient(
-            cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
-            bgTop, bgBottom, Shader.TileMode.CLAMP,
-        )
-        canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, bgPaint)
-
-        val orbCx = cardRect.right - cw * 0.22f
-        val orbCy = cardRect.top + ch * 0.34f
-        val orbR = min(cw, ch) * 0.42f
-        bgPaint.shader = RadialGradient(
-            orbCx, orbCy, orbR,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(
-                    orbColor,
-                    if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) 80 else 95,
-                ),
-                Color.TRANSPARENT,
-            ),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(orbCx, orbCy, orbR, bgPaint)
-        bgPaint.shader = null
-
         val strokePaint = scratch.strokePaint
-        strokePaint.pathEffect = null
-        strokePaint.strokeWidth = 1f * d
-        strokePaint.color = when {
-            palette != null -> surface.outline
-            themeStyle == WidgetThemeStyle.COLOR -> Color.argb(56, 255, 255, 255)
-            else -> surface.outline
-        }
-        canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, strokePaint)
 
-        val primaryTextColor = if (forceLightOnDarkBg) Color.WHITE else surface.primaryText
-        val secondaryTextColor = if (forceLightOnDarkBg) {
+        if (surface.isTranslucent) {
+            WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, cornerRadius, surface, d, scratch)
+            val orbCx = cardRect.right - cw * 0.22f
+            val orbCy = cardRect.top + ch * 0.34f
+            val orbR = min(cw, ch) * 0.42f
+            val (_, _, orbColor) =
+                resolveBackgroundColors(themeStyle, isDark, palette, wmoCode, isDay)
+            bgPaint.shader = RadialGradient(
+                orbCx, orbCy, orbR,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(orbColor, (32 + 44 * surface.surfaceAlphaRatio).toInt()),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(orbCx, orbCy, orbR, bgPaint)
+            bgPaint.shader = null
+        } else {
+            val (bgTop, bgBottom, orbColor) =
+                resolveBackgroundColors(themeStyle, isDark, palette, wmoCode, isDay)
+            bgPaint.shader = LinearGradient(
+                cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
+                bgTop, bgBottom, Shader.TileMode.CLAMP,
+            )
+            canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, bgPaint)
+
+            val orbCx = cardRect.right - cw * 0.22f
+            val orbCy = cardRect.top + ch * 0.34f
+            val orbR = min(cw, ch) * 0.42f
+            bgPaint.shader = RadialGradient(
+                orbCx, orbCy, orbR,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(
+                        orbColor,
+                        if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) 80 else 95,
+                    ),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(orbCx, orbCy, orbR, bgPaint)
+            bgPaint.shader = null
+
+            strokePaint.pathEffect = null
+            strokePaint.strokeWidth = 1f * d
+            strokePaint.color = when {
+                palette != null -> surface.outline
+                themeStyle == WidgetThemeStyle.COLOR -> Color.argb(56, 255, 255, 255)
+                else -> surface.outline
+            }
+            canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, strokePaint)
+        }
+
+        val primaryTextColor = if (!surface.isTranslucent && forceLightOnDarkBg) {
+            Color.WHITE
+        } else {
+            surface.primaryText
+        }
+        val secondaryTextColor = if (!surface.isTranslucent && forceLightOnDarkBg) {
             Color.argb(215, 232, 238, 248)
         } else {
             surface.secondaryText
@@ -155,19 +182,28 @@ object WeatherSquareRenderer {
                 headerCy + refreshSize / 2f,
             )
         }
-        bgPaint.color = when {
+        val refreshFill = when {
+            surface.isTranslucent -> surface.surfaceVariant
             forceLightOnDarkBg -> Color.argb(42, 255, 255, 255)
             palette != null -> palette.primaryContainer
             isDark -> Color.argb(42, 255, 255, 255)
             else -> Color.argb(26, 0, 0, 0)
         }
-        canvas.drawCircle(refreshBtnRect.centerX(), refreshBtnRect.centerY(), refreshSize / 2f, bgPaint)
+        WidgetCanvasUtils.drawInnerGlassPill(
+            canvas,
+            refreshBtnRect,
+            refreshSize / 2f,
+            refreshFill,
+            surface,
+            d,
+            scratch,
+        )
         drawRefreshGlyph(
             canvas = canvas,
             cx = refreshBtnRect.centerX(),
             cy = refreshBtnRect.centerY(),
             r = refreshSize * 0.27f,
-            color = palette?.onPrimaryContainer ?: primaryTextColor,
+            color = if (surface.isTranslucent) primaryTextColor else (palette?.onPrimaryContainer ?: primaryTextColor),
             angleDeg = refreshAngle,
             density = d,
             iconFillPaint = bgPaint,
@@ -183,6 +219,7 @@ object WeatherSquareRenderer {
         cityPaint.textAlign = Paint.Align.LEFT
         cityPaint.textSize = (ch * 0.088f).coerceIn(11f * d, 15f * d)
         cityPaint.color = primaryTextColor
+        WidgetCanvasUtils.applyReadableTextStyle(cityPaint, surface, d)
         val fittedCity = WidgetCanvasUtils.fitTextWithEllipsis(resolvedCity, cityPaint, cityMaxW)
         val cityFm = cityPaint.fontMetrics
         canvas.drawText(fittedCity, cityStart, headerCy - (cityFm.ascent + cityFm.descent) / 2f, cityPaint)
@@ -195,12 +232,21 @@ object WeatherSquareRenderer {
             cardRect.right - innerPad,
             cardRect.bottom - innerPad,
         )
-        bgPaint.color = when {
+        val trayFill = when {
+            surface.isTranslucent -> surface.surfaceVariant
             forceLightOnDarkBg -> Color.argb(38, 12, 18, 32)
             palette != null -> ColorUtils.setAlphaComponent(palette.surfaceVariant, 220)
             else -> surface.surfaceVariant
         }
-        canvas.drawRoundRect(forecastCardRect, forecastH * 0.28f, forecastH * 0.28f, bgPaint)
+        WidgetCanvasUtils.drawInnerGlassPill(
+            canvas,
+            forecastCardRect,
+            forecastH * 0.28f,
+            trayFill,
+            surface,
+            d,
+            scratch,
+        )
 
         // 3. Hero current temp + condition + weather glyph
         val heroTop = headerTop + headerH + 4f * d
@@ -218,7 +264,7 @@ object WeatherSquareRenderer {
             wmoCode = wmoCode,
             isDay = isDay,
             themeStyle = themeStyle,
-            isDark = isDark,
+            isDark = if (surface.isTranslucent) !surface.textOnLight else isDark,
             palette = palette,
             animT = animT,
             density = d,
@@ -237,6 +283,7 @@ object WeatherSquareRenderer {
         tempPaint.textAlign = Paint.Align.LEFT
         tempPaint.textSize = (heroH * 0.44f).coerceIn(22f * d, 38f * d)
         tempPaint.color = primaryTextColor
+        WidgetCanvasUtils.applyReadableTextStyle(tempPaint, surface, d)
         val tempFm = tempPaint.fontMetrics
         val tempLineH = tempFm.descent - tempFm.ascent
 
@@ -246,6 +293,7 @@ object WeatherSquareRenderer {
             textSize = (heroH * 0.20f).coerceIn(11f * d, 15f * d)
             color = primaryTextColor
         }
+        WidgetCanvasUtils.applyReadableTextStyle(condPaint, surface, d)
         val condFm = condPaint.fontMetrics
         val condLineH = condFm.descent - condFm.ascent
 
@@ -255,6 +303,7 @@ object WeatherSquareRenderer {
             textSize = (heroH * 0.17f).coerceIn(10f * d, 12.5f * d)
             color = secondaryTextColor
         }
+        WidgetCanvasUtils.applyReadableTextStyle(metaPaint, surface, d)
         val metaString = buildMetaSummary(hasCity, highTemp, lowTemp, humidity, feelsLike)
         val metaFm = metaPaint.fontMetrics
         val metaLineH = if (metaString.isNotEmpty()) metaFm.descent - metaFm.ascent else 0f
@@ -287,11 +336,12 @@ object WeatherSquareRenderer {
             highTemp = highTemp,
             lowTemp = lowTemp,
             themeStyle = themeStyle,
-            isDark = isDark,
+            isDark = if (surface.isTranslucent) !surface.textOnLight else isDark,
             palette = palette,
             primaryText = primaryTextColor,
             secondaryText = secondaryTextColor,
             forceLightOnDarkBg = forceLightOnDarkBg,
+            surface = surface,
             density = d,
             iconFillPaint = bgPaint,
             iconStrokePaint = strokePaint,
@@ -336,6 +386,7 @@ object WeatherSquareRenderer {
         primaryText: Int,
         secondaryText: Int,
         forceLightOnDarkBg: Boolean,
+        surface: WidgetCanvasUtils.SurfaceColors,
         density: Float,
         iconFillPaint: Paint,
         iconStrokePaint: Paint,
@@ -361,12 +412,14 @@ object WeatherSquareRenderer {
             textSize = (rect.height() * 0.21f).coerceIn(9f * density, 11.5f * density)
             color = secondaryText
         }
+        WidgetCanvasUtils.applyReadableTextStyle(forecastDayPaint, surface, density)
         val forecastTempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             textAlign = Paint.Align.CENTER
             textSize = (rect.height() * 0.23f).coerceIn(9.5f * density, 12.5f * density)
             color = primaryText
         }
+        WidgetCanvasUtils.applyReadableTextStyle(forecastTempPaint, surface, density)
 
         val dayFm = forecastDayPaint.fontMetrics
         val tempFm = forecastTempPaint.fontMetrics

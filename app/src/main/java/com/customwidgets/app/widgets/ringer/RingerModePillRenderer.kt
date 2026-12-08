@@ -35,6 +35,7 @@ object RingerModePillRenderer {
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
         activeIndex: Int,
         boxWidthDp: Float,
         boxHeightDp: Float,
@@ -69,7 +70,7 @@ object RingerModePillRenderer {
         )
         val pillHeight = pillRect.height()
 
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val isDark = surface.isDark
         val palette = surface.palette
 
@@ -87,9 +88,12 @@ object RingerModePillRenderer {
         slotFillPaint.shader = null
         slotFillPaint.color = surface.surfaceVariant
         val slotRingPaint = scratch.strokePaint
+        slotRingPaint.shader = null
         slotRingPaint.pathEffect = null
         slotRingPaint.strokeWidth = 1f * d
         slotRingPaint.color = when {
+            surface.isLiquidGlass -> Color.argb(if (surface.textOnLight) 115 else 95, 255, 255, 255)
+            surface.isTranslucent -> ColorUtils.setAlphaComponent(surface.outline, 130)
             palette != null -> ColorUtils.setAlphaComponent(palette.outline, 72)
             isDark -> Color.argb(36, 255, 255, 255)
             else -> Color.argb(24, 0, 0, 0)
@@ -105,12 +109,21 @@ object RingerModePillRenderer {
         val thumbCx = centersStart + step * clampedPos
         val thumbAccent = interpolatedAccentColor(clampedPos, themeStyle, isDark, palette)
         val puckRadius = (circleRadius - 1f * d) * thumbScale
-        val puckFill = interpolatedPuckFillColor(clampedPos, themeStyle, isDark, palette)
+        val puckFillRaw = interpolatedPuckFillColor(clampedPos, themeStyle, isDark, palette)
+        val puckFill = if (surface.isLiquidGlass) {
+            ColorUtils.setAlphaComponent(puckFillRaw, 224)
+        } else {
+            puckFillRaw
+        }
 
         slotFillPaint.color = puckFill
         canvas.drawCircle(thumbCx, cy, puckRadius, slotFillPaint)
-        slotRingPaint.strokeWidth = 2.0f * d
-        slotRingPaint.color = thumbAccent
+        slotRingPaint.strokeWidth = if (surface.isLiquidGlass) 1.5f * d else 2.0f * d
+        slotRingPaint.color = if (surface.isLiquidGlass) {
+            ColorUtils.blendARGB(thumbAccent, Color.WHITE, 0.35f)
+        } else {
+            thumbAccent
+        }
         canvas.drawCircle(thumbCx, cy, puckRadius, slotRingPaint)
 
         if (iconAnimProgress < 1f) {
@@ -128,6 +141,7 @@ object RingerModePillRenderer {
         }
 
         val inactiveColor = when {
+            surface.isTranslucent -> surface.secondaryText
             palette != null -> ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 210)
             isDark -> Color.argb(175, 204, 208, 216)
             else -> Color.argb(170, 74, 80, 90)

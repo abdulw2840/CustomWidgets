@@ -13,6 +13,7 @@ import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.root.RootRingerManager
 import com.customwidgets.app.widgets.PermissionPromptActivity
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.customwidgets.app.widgets.ringer.BaseRingerModeWidgetProvider
 import com.customwidgets.app.widgets.weather.WeatherWidgetUpdater
@@ -54,6 +55,7 @@ class BoostConfigActivity : AppCompatActivity() {
 
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_boost_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         tvStatus = findViewById(R.id.tv_boost_mode_status)
         updateStatus()
@@ -92,11 +94,10 @@ class BoostConfigActivity : AppCompatActivity() {
             }
             WidgetPrefs.setRingerTheme(this, mode)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+            WidgetAppearanceHelper.save(this, appearance)
 
             WidgetRenderExecutor.launchRender {
-                BaseBoostWidgetProvider.updateAllActive(applicationContext)
-                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
-                WeatherWidgetUpdater.renderAllCached(applicationContext)
+                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(

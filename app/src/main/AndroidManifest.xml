@@ -76,6 +76,19 @@
                 android:resource="@xml/ringer_mode_material_you_appwidget_info" />
         </receiver>
 
+        <!-- Ringer Mode (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.ringer.RingerModeLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/ringer_mode_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ringer_mode_liquid_glass_appwidget_info" />
+        </receiver>
+
         <receiver
             android:name=".widgets.ringer.RingerModeActionReceiver"
             android:exported="false" />
@@ -128,6 +141,19 @@
                 android:resource="@xml/weather_material_you_appwidget_info" />
         </receiver>
 
+        <!-- Weather Pill (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.weather.WeatherPillLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_liquid_glass_appwidget_info" />
+        </receiver>
+
         <!-- 7. Weather Forecast Square (Color) -->
         <receiver
             android:name=".widgets.weather.WeatherSquareWidgetProvider"
@@ -165,6 +191,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/weather_square_material_you_appwidget_info" />
+        </receiver>
+
+        <!-- Weather Forecast Square (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.weather.WeatherSquareLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/weather_square_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_liquid_glass_appwidget_info" />
         </receiver>
 
         <receiver
@@ -241,6 +280,19 @@
                 android:resource="@xml/boost_material_you_appwidget_info" />
         </receiver>
 
+        <!-- Boost & Clean (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.boost.BoostLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/boost_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/boost_liquid_glass_appwidget_info" />
+        </receiver>
+
         <receiver
             android:name=".widgets.boost.BoostActionReceiver"
             android:exported="false" />
@@ -291,6 +343,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/vitals_material_you_appwidget_info" />
+        </receiver>
+
+        <!-- System Info (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.vitals.VitalsLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/vitals_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vitals_liquid_glass_appwidget_info" />
         </receiver>
 
         <receiver
@@ -345,6 +410,19 @@
                 android:resource="@xml/quick_toggles_material_you_appwidget_info" />
         </receiver>
 
+        <!-- Quick Toggles (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.toggles.QuickTogglesLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/toggles_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_toggles_liquid_glass_appwidget_info" />
+        </receiver>
+
         <receiver
             android:name=".widgets.toggles.QuickTogglesActionReceiver"
             android:exported="false" />
@@ -395,6 +473,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/focus_timer_material_you_appwidget_info" />
+        </receiver>
+
+        <!-- Focus Timer (Liquid Glass) -->
+        <receiver
+            android:name=".widgets.focus.FocusTimerLiquidGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/focus_liquid_glass_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_timer_liquid_glass_appwidget_info" />
         </receiver>
 
         <receiver

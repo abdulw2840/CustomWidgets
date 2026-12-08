@@ -54,6 +54,7 @@ abstract class BaseBoostWidgetProvider(
             BoostWidgetProvider::class.java to WidgetThemeStyle.COLOR,
             BoostMonochromeWidgetProvider::class.java to WidgetThemeStyle.MONOCHROME,
             BoostMaterialYouWidgetProvider::class.java to WidgetThemeStyle.MATERIAL_YOU,
+            BoostLiquidGlassWidgetProvider::class.java to WidgetThemeStyle.LIQUID_GLASS,
         )
 
         fun updateAllActive(
@@ -169,3 +170,5 @@ class BoostWidgetProvider : BaseBoostWidgetProvider(WidgetThemeStyle.COLOR)
 class BoostMonochromeWidgetProvider : BaseBoostWidgetProvider(WidgetThemeStyle.MONOCHROME)
 
 class BoostMaterialYouWidgetProvider : BaseBoostWidgetProvider(WidgetThemeStyle.MATERIAL_YOU)
+
+class BoostLiquidGlassWidgetProvider : BaseBoostWidgetProvider(WidgetThemeStyle.LIQUID_GLASS)

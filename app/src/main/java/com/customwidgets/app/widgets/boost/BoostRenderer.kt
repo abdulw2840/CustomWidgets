@@ -69,7 +69,7 @@ object BoostRenderer {
         val canvas = Canvas(bitmap)
         val scratch = WidgetCanvasUtils.scratch()
 
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val isDark = surface.isDark
         val palette = surface.palette
 
@@ -85,10 +85,17 @@ object BoostRenderer {
         }
         val subtitleText = "${BoostController.formatSizeShort(mem.availBytes)} free"
 
-        val accentColor = resolveAccent(pct, themeStyle, isDark, palette)
+        val accentColor = resolveAccent(pct, themeStyle, surface)
         val orbGlyphColor = when {
             palette != null -> palette.onPrimary
-            themeStyle == WidgetThemeStyle.MONOCHROME && isDark -> Color.rgb(20, 22, 26)
+            themeStyle == WidgetThemeStyle.MONOCHROME ->
+                if (surface.isTranslucent) {
+                    if (surface.textOnLight) Color.WHITE else Color.rgb(20, 22, 26)
+                } else if (isDark) {
+                    Color.rgb(20, 22, 26)
+                } else {
+                    Color.WHITE
+                }
             else -> Color.WHITE
         }
 
@@ -111,7 +118,7 @@ object BoostRenderer {
                 sweepPhaseRad = sweepPhaseRad,
                 haloProgress = haloProgress,
                 pressScale = pressScale,
-                isDark = isDark,
+                surface = surface,
                 palette = palette,
                 scratch = scratch,
             )
@@ -201,7 +208,7 @@ object BoostRenderer {
         sweepPhaseRad: Float,
         haloProgress: Float,
         pressScale: Float,
-        isDark: Boolean,
+        surface: WidgetCanvasUtils.SurfaceColors,
         palette: WidgetMaterialYouPalette,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
@@ -224,6 +231,7 @@ object BoostRenderer {
                 sweepPhaseRad = sweepPhaseRad,
                 haloProgress = haloProgress,
                 pressScale = pressScale,
+                surface = surface,
                 palette = palette,
                 activeColor = activeColor,
                 onActiveColor = onActiveColor,
@@ -243,7 +251,7 @@ object BoostRenderer {
                 sweepAngle = sweepAngle,
                 haloProgress = haloProgress,
                 pressScale = pressScale,
-                isDark = isDark,
+                surface = surface,
                 palette = palette,
                 activeColor = activeColor,
                 onActiveColor = onActiveColor,
@@ -263,7 +271,7 @@ object BoostRenderer {
                 sweepPhaseRad = sweepPhaseRad,
                 haloProgress = haloProgress,
                 pressScale = pressScale,
-                isDark = isDark,
+                surface = surface,
                 palette = palette,
                 activeColor = activeColor,
                 onActiveColor = onActiveColor,
@@ -285,7 +293,7 @@ object BoostRenderer {
         sweepPhaseRad: Float,
         haloProgress: Float,
         pressScale: Float,
-        isDark: Boolean,
+        surface: WidgetCanvasUtils.SurfaceColors,
         palette: WidgetMaterialYouPalette,
         activeColor: Int,
         onActiveColor: Int,
@@ -317,7 +325,7 @@ object BoostRenderer {
             cornerRadius = pillH / 2f,
             fillColor = palette.surfaceContainer,
             outlineColor = palette.outline,
-            isDark = isDark,
+            surface = surface,
             d = d,
             scratch = scratch,
         )
@@ -329,7 +337,11 @@ object BoostRenderer {
         // Left: Tonal primaryContainer medallion with rounded M3 ring & % readout
         val gaugeCx = pLeft + slotPad + orbRadius
         scratch.fillPaint.shader = null
-        scratch.fillPaint.color = palette.primaryContainer
+        scratch.fillPaint.color = if (surface.isTranslucent) {
+            surface.surfaceVariant
+        } else {
+            palette.primaryContainer
+        }
         canvas.drawCircle(gaugeCx, cy, orbRadius - 1f * d, scratch.fillPaint)
 
         val ringR = (orbRadius - 3.6f * d).coerceAtLeast(7f * d)
@@ -341,7 +353,10 @@ object BoostRenderer {
             canvas = canvas,
             arcRect = arcRect,
             strokeW = ringStroke,
-            trackColor = ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 36),
+            trackColor = ColorUtils.setAlphaComponent(
+                if (surface.isTranslucent) surface.primaryText else palette.onPrimaryContainer,
+                36,
+            ),
             activeColor = activeColor,
             pct = pct,
             isCleaning = isCleaning,
@@ -354,7 +369,8 @@ object BoostRenderer {
         val pctPaint = scratch.textPaint
         pctPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         pctPaint.textAlign = Paint.Align.CENTER
-        pctPaint.color = palette.onPrimaryContainer
+        pctPaint.color = if (surface.isTranslucent) surface.primaryText else palette.onPrimaryContainer
+        WidgetCanvasUtils.applyReadableTextStyle(pctPaint, surface, d)
         pctPaint.textSize = (orbRadius * 0.56f).coerceIn(8.2f * d, 12.2f * d)
         val pFm = pctPaint.fontMetrics
         canvas.drawText("$pct%", gaugeCx, cy - (pFm.ascent + pFm.descent) / 2f, pctPaint)
@@ -395,7 +411,8 @@ object BoostRenderer {
         val titlePaint = scratch.textPaint
         titlePaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         titlePaint.textAlign = Paint.Align.LEFT
-        titlePaint.color = palette.onSurface
+        titlePaint.color = if (surface.isTranslucent) surface.primaryText else palette.onSurface
+        WidgetCanvasUtils.applyReadableTextStyle(titlePaint, surface, d)
         titlePaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = titleText,
             paint = titlePaint,
@@ -411,8 +428,9 @@ object BoostRenderer {
             typeface = WidgetCanvasUtils.SANS_REGULAR
             textAlign = Paint.Align.LEFT
             textSize = pillH * 0.175f
-            color = palette.onSurfaceVariant
+            color = if (surface.isTranslucent) surface.secondaryText else palette.onSurfaceVariant
         }
+        WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
         val fittedSub = WidgetCanvasUtils.fitTextWithEllipsis(subtitleText, subPaint, textMaxW)
         val sFm = subPaint.fontMetrics
         val sH = sFm.descent - sFm.ascent
@@ -457,7 +475,7 @@ object BoostRenderer {
         sweepAngle: Float,
         haloProgress: Float,
         pressScale: Float,
-        isDark: Boolean,
+        surface: WidgetCanvasUtils.SurfaceColors,
         palette: WidgetMaterialYouPalette,
         activeColor: Int,
         onActiveColor: Int,
@@ -483,7 +501,7 @@ object BoostRenderer {
             cornerRadius = outerCorner,
             fillColor = palette.surfaceContainer,
             outlineColor = palette.outline,
-            isDark = isDark,
+            surface = surface,
             d = d,
             scratch = scratch,
         )
@@ -494,8 +512,9 @@ object BoostRenderer {
         val headerPaint = scratch.textPaint
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         headerPaint.textSize = (ch * 0.085f).coerceIn(10f * d, 12.5f * d)
-        headerPaint.color = palette.onSurfaceVariant
+        headerPaint.color = if (surface.isTranslucent) surface.secondaryText else palette.onSurfaceVariant
         headerPaint.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(headerPaint, surface, d)
         val hFm = headerPaint.fontMetrics
         val headerH = hFm.descent - hFm.ascent
         val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(36f * d)
@@ -517,7 +536,7 @@ object BoostRenderer {
         val btnBottom = cardBottom - innerPad
         val btnTop = btnBottom - btnH
 
-        // Nested concentric tonal primaryContainer hero tile
+        // Nested concentric tonal primaryContainer hero tile (adapts to Liquid Glass / Translucent)
         val heroLeft = btnLeft
         val heroRight = btnRight
         val heroTop = cardTop + innerPad + headerH + 5.5f * d
@@ -525,10 +544,9 @@ object BoostRenderer {
         val heroH = (heroBottom - heroTop).coerceAtLeast(36f * d)
         val heroCorner = (outerCorner - innerPad * 0.65f).coerceIn(12f * d, 20f * d)
 
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = palette.primaryContainer
         val heroRect = scratch.rectB.apply { set(heroLeft, heroTop, heroRight, heroBottom) }
-        canvas.drawRoundRect(heroRect, heroCorner, heroCorner, scratch.fillPaint)
+        val heroFill = if (surface.isTranslucent) surface.surfaceVariant else palette.primaryContainer
+        WidgetCanvasUtils.drawInnerGlassPill(canvas, heroRect, heroCorner, heroFill, surface, d, scratch)
 
         val hPad = (heroH * 0.14f).coerceIn(7f * d, 11f * d)
         val scallopR = min((heroRight - heroLeft) * 0.19f, (heroH - hPad * 1.15f) * 0.44f)
@@ -555,7 +573,7 @@ object BoostRenderer {
             cx = scallopCx,
             cy = scallopCy,
             baseRadius = scallopR * 0.90f,
-            fillColor = activeColor,
+            fillColor = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(activeColor, 224) else activeColor,
             lobes = 8,
             amplitudeRatio = 0.095f,
             rotationDeg = if (isCleaning) sweepAngle * 0.65f else 0f,
@@ -566,6 +584,7 @@ object BoostRenderer {
         pctPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         pctPaint.textAlign = Paint.Align.CENTER
         pctPaint.color = onActiveColor
+        pctPaint.clearShadowLayer()
         pctPaint.textSize = (scallopR * 0.56f).coerceIn(8.5f * d, 13.5f * d)
         val pFm = pctPaint.fontMetrics
         canvas.drawText("$pct%", scallopCx, scallopCy - (pFm.ascent + pFm.descent) / 2f, pctPaint)
@@ -578,8 +597,9 @@ object BoostRenderer {
         val totalStr = BoostController.formatSizeShort(mem.totalBytes)
 
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        headerPaint.color = palette.onPrimaryContainer
+        headerPaint.color = if (surface.isTranslucent) surface.primaryText else palette.onPrimaryContainer
         headerPaint.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(headerPaint, surface, d)
         headerPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = titleText,
             paint = headerPaint,
@@ -594,9 +614,14 @@ object BoostRenderer {
         val memLine = "$usedStr/$totalStr"
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_REGULAR
-            color = ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 210)
+            color = if (surface.isTranslucent) {
+                surface.secondaryText
+            } else {
+                ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 210)
+            }
             textAlign = Paint.Align.LEFT
         }
+        WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
         subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = memLine,
             paint = subPaint,
@@ -626,18 +651,21 @@ object BoostRenderer {
                 height = barH,
                 fraction = pct / 100f,
                 activeColor = activeColor,
-                trackColor = ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 42),
+                trackColor = ColorUtils.setAlphaComponent(
+                    if (surface.isTranslucent) surface.primaryText else palette.onPrimaryContainer,
+                    42,
+                ),
                 density = d,
                 scratch = scratch,
             )
         }
 
         // Bottom M3 Filled Stadium Pill button
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = activeColor
         val btnRect = scratch.rectB.apply { set(btnLeft, btnTop, btnRight, btnBottom) }
-        canvas.drawRoundRect(btnRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
+        val btnFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(activeColor, 224) else activeColor
+        WidgetCanvasUtils.drawInnerGlassPill(canvas, btnRect, btnH / 2f, btnFill, surface, d, scratch)
 
+        headerPaint.clearShadowLayer()
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         headerPaint.textSize = (btnH * 0.36f).coerceIn(10.5f * d, 13f * d)
         headerPaint.color = onActiveColor
@@ -672,6 +700,7 @@ object BoostRenderer {
         sweepPhaseRad: Float,
         haloProgress: Float,
         pressScale: Float,
+        surface: WidgetCanvasUtils.SurfaceColors,
         palette: WidgetMaterialYouPalette,
         activeColor: Int,
         onActiveColor: Int,
@@ -686,10 +715,14 @@ object BoostRenderer {
         canvas.save()
         canvas.scale(pressScale, pressScale, cx, cy)
 
-        // Pure tonal M3 surfaceContainer outer disc (no outline border clutter)
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = palette.surfaceContainer
-        canvas.drawCircle(cx, cy, r, scratch.fillPaint)
+        // Outer disc (adapts cleanly to Translucent / Liquid Glass when configured in Settings)
+        if (surface.isTranslucent) {
+            WidgetCanvasUtils.drawCircleSurface(canvas, cx, cy, r, surface, d, scratch)
+        } else {
+            scratch.fillPaint.shader = null
+            scratch.fillPaint.color = palette.surfaceContainer
+            canvas.drawCircle(cx, cy, r, scratch.fillPaint)
+        }
 
         // Chunky Android 15 Expressive M3 circular progress ring with signature cap gaps
         val ringStroke = (r * 0.145f).coerceIn(4.0f * d, 8.2f * d)
@@ -702,6 +735,7 @@ object BoostRenderer {
         val gapDeg = capHalfDeg * 2f + gapClearDeg
 
         val ringPaint = scratch.strokePaint
+        ringPaint.shader = null
         ringPaint.pathEffect = null
         ringPaint.strokeWidth = ringStroke
         ringPaint.strokeCap = Paint.Cap.ROUND
@@ -719,7 +753,7 @@ object BoostRenderer {
         val trackStart = activeStart + activeSpan + gapDeg
         val trackSpan = 360f - activeSpan - gapDeg * 2f
         if (trackSpan > 4f) {
-            ringPaint.color = palette.secondaryContainer
+            ringPaint.color = if (surface.isTranslucent) surface.surfaceVariant else palette.secondaryContainer
             canvas.drawArc(arcRect, trackStart, trackSpan, false, ringPaint)
         }
         ringPaint.color = activeColor
@@ -743,12 +777,17 @@ object BoostRenderer {
         val coreGap = (r * 0.055f).coerceIn(2.2f * d, 4.2f * d)
         val coreR = (ringR - ringStroke * 0.5f - coreGap).coerceAtLeast(12f * d)
         scratch.fillPaint.shader = null
-        scratch.fillPaint.color = palette.primaryContainer
+        scratch.fillPaint.color = if (surface.isTranslucent) {
+            surface.surfaceVariant
+        } else {
+            palette.primaryContainer
+        }
         canvas.drawCircle(cx, cy, coreR, scratch.fillPaint)
 
         // Bottom M3 Filled Stadium "Boost" pill anchored cleanly in lower core
         val boostLabel = "Boost"
         val btnPaint = scratch.textPaint
+        btnPaint.clearShadowLayer()
         btnPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         btnPaint.textAlign = Paint.Align.CENTER
         btnPaint.textSize = (r * 0.175f).coerceIn(7.4f * d, 11.5f * d)
@@ -763,9 +802,8 @@ object BoostRenderer {
             val pill = scratch.rectC.apply {
                 set(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH)
             }
-            scratch.fillPaint.shader = null
-            scratch.fillPaint.color = activeColor
-            canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, scratch.fillPaint)
+            val pillFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(activeColor, 224) else activeColor
+            WidgetCanvasUtils.drawInnerGlassPill(canvas, pill, pillH / 2f, pillFill, surface, d, scratch)
             btnPaint.color = onActiveColor
         } else {
             pillTop = boostCy - (bFm.descent - bFm.ascent) / 2f
@@ -783,7 +821,8 @@ object BoostRenderer {
         val mainPaint = scratch.textPaint
         mainPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         mainPaint.textAlign = Paint.Align.CENTER
-        mainPaint.color = palette.onPrimaryContainer
+        mainPaint.color = if (surface.isTranslucent) surface.primaryText else palette.onPrimaryContainer
+        WidgetCanvasUtils.applyReadableTextStyle(mainPaint, surface, d)
 
         val preferredMainSize = if (showStatusHeadline) {
             (r * 0.23f).coerceIn(8.2f * d, 14f * d)
@@ -805,8 +844,13 @@ object BoostRenderer {
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = WidgetCanvasUtils.SANS_REGULAR
                 textAlign = Paint.Align.CENTER
-                color = ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 210)
+                color = if (surface.isTranslucent) {
+                    surface.secondaryText
+                } else {
+                    ColorUtils.setAlphaComponent(palette.onPrimaryContainer, 210)
+                }
             }
+            WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
             subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
                 text = subtitleText,
                 paint = subPaint,
@@ -838,17 +882,21 @@ object BoostRenderer {
         cornerRadius: Float,
         fillColor: Int,
         outlineColor: Int,
-        isDark: Boolean,
+        surface: WidgetCanvasUtils.SurfaceColors,
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
+        if (surface.isTranslucent) {
+            WidgetCanvasUtils.drawRoundedSurface(canvas, rect, cornerRadius, surface, d, scratch)
+            return
+        }
         scratch.fillPaint.shader = null
         scratch.fillPaint.color = fillColor
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.fillPaint)
 
         scratch.strokePaint.pathEffect = null
         scratch.strokePaint.strokeWidth = 0.7f * d
-        scratch.strokePaint.color = ColorUtils.setAlphaComponent(outlineColor, if (isDark) 44 else 32)
+        scratch.strokePaint.color = ColorUtils.setAlphaComponent(outlineColor, if (surface.isDark) 44 else 32)
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, scratch.strokePaint)
     }
 
@@ -987,6 +1035,7 @@ object BoostRenderer {
         titlePaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         titlePaint.textAlign = Paint.Align.LEFT
         titlePaint.color = surface.primaryText
+        WidgetCanvasUtils.applyReadableTextStyle(titlePaint, surface, d)
         titlePaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = titleText,
             paint = titlePaint,
@@ -1004,6 +1053,7 @@ object BoostRenderer {
             textSize = pillH * 0.185f
             color = surface.secondaryText
         }
+        WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
         val fittedSub = WidgetCanvasUtils.fitTextWithEllipsis(subtitleText, subPaint, textMaxW)
         val sFm = subPaint.fontMetrics
         val sH = sFm.descent - sFm.ascent
@@ -1046,20 +1096,27 @@ object BoostRenderer {
         val cornerRadius = min(cw, ch) * 0.16f
         WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, cornerRadius, surface, d, scratch)
 
-        val orbR = min(cw, ch) * 0.40f
-        scratch.fillPaint.shader = RadialGradient(
-            cardRect.centerX(),
-            cardRect.top + ch * 0.40f,
-            orbR,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(accentColor, if (surface.isDark) 48 else 32),
-                Color.TRANSPARENT,
-            ),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(cardRect.centerX(), cardRect.top + ch * 0.40f, orbR, scratch.fillPaint)
-        scratch.fillPaint.shader = null
+        if (!surface.isTranslucent || surface.surfaceAlphaRatio > 0.12f) {
+            val orbAlpha = if (surface.isTranslucent) {
+                (28 * surface.surfaceAlphaRatio).roundToInt().coerceAtLeast(8)
+            } else {
+                if (surface.isDark) 48 else 32
+            }
+            val orbR = min(cw, ch) * 0.40f
+            scratch.fillPaint.shader = RadialGradient(
+                cardRect.centerX(),
+                cardRect.top + ch * 0.40f,
+                orbR,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(accentColor, orbAlpha),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(cardRect.centerX(), cardRect.top + ch * 0.40f, orbR, scratch.fillPaint)
+            scratch.fillPaint.shader = null
+        }
 
         val innerPad = (min(cw, ch) * 0.09f).coerceIn(9f * d, 14f * d)
         val headerPaint = scratch.textPaint
@@ -1067,6 +1124,7 @@ object BoostRenderer {
         headerPaint.textSize = (ch * 0.082f).coerceIn(10f * d, 13f * d)
         headerPaint.color = surface.secondaryText
         headerPaint.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(headerPaint, surface, d)
         val hFm = headerPaint.fontMetrics
         val headerTextY = cardRect.top + innerPad - hFm.ascent
         val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(40f * d)
@@ -1122,6 +1180,7 @@ object BoostRenderer {
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         headerPaint.color = surface.primaryText
         headerPaint.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(headerPaint, surface, d)
         headerPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = titleText,
             paint = headerPaint,
@@ -1138,6 +1197,7 @@ object BoostRenderer {
             color = surface.secondaryText
             textAlign = Paint.Align.LEFT
         }
+        WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
         val memLine = "$usedStr/$totalStr"
         subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             text = memLine,
@@ -1154,10 +1214,10 @@ object BoostRenderer {
         canvas.drawText(fittedTitle, textX, stackTop - mFm.ascent, headerPaint)
         canvas.drawText(fittedSub, textX, stackTop + mH + 2f * d - sFm.ascent, subPaint)
 
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = accentColor
-        canvas.drawRoundRect(btnRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
+        val btnFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(accentColor, 224) else accentColor
+        WidgetCanvasUtils.drawInnerGlassPill(canvas, btnRect, btnH / 2f, btnFill, surface, d, scratch)
 
+        headerPaint.clearShadowLayer()
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         headerPaint.textSize = (btnH * 0.36f).coerceIn(10.5f * d, 13f * d)
         headerPaint.color = orbGlyphColor
@@ -1205,28 +1265,28 @@ object BoostRenderer {
         canvas.save()
         canvas.scale(pressScale, pressScale, cx, cy)
 
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = surface.surface
-        canvas.drawCircle(cx, cy, r, scratch.fillPaint)
+        WidgetCanvasUtils.drawCircleSurface(canvas, cx, cy, r, surface, d, scratch)
 
-        scratch.fillPaint.shader = RadialGradient(
-            cx,
-            cy,
-            r * 0.92f,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(accentColor, if (surface.isDark) 44 else 28),
-                Color.TRANSPARENT,
-            ),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(cx, cy, r * 0.92f, scratch.fillPaint)
-        scratch.fillPaint.shader = null
-
-        scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeWidth = 1f * d
-        scratch.strokePaint.color = surface.outline
-        canvas.drawCircle(cx, cy, r, scratch.strokePaint)
+        if (!surface.isTranslucent || surface.surfaceAlphaRatio > 0.12f) {
+            val orbAlpha = if (surface.isTranslucent) {
+                (26 * surface.surfaceAlphaRatio).roundToInt().coerceAtLeast(8)
+            } else {
+                if (surface.isDark) 44 else 28
+            }
+            scratch.fillPaint.shader = RadialGradient(
+                cx,
+                cy,
+                r * 0.92f,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(accentColor, orbAlpha),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(cx, cy, r * 0.92f, scratch.fillPaint)
+            scratch.fillPaint.shader = null
+        }
 
         // Closed full 360-deg orbital ring so spinning sweep glides smoothly with zero overlaps
         val ringInset = (r * 0.13f).coerceIn(4f * d, 9f * d)
@@ -1273,6 +1333,7 @@ object BoostRenderer {
         mainPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         mainPaint.textAlign = Paint.Align.CENTER
         mainPaint.color = surface.primaryText
+        WidgetCanvasUtils.applyReadableTextStyle(mainPaint, surface, d)
 
         val preferredMainSize = if (showStatusHeadline) {
             (r * 0.25f).coerceIn(8.5f * d, 14.5f * d)
@@ -1296,6 +1357,7 @@ object BoostRenderer {
                 textAlign = Paint.Align.CENTER
                 color = surface.secondaryText
             }
+            WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
             subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
                 text = subtitleText,
                 paint = subPaint,
@@ -1415,6 +1477,7 @@ object BoostRenderer {
         pctPaint.textAlign = Paint.Align.CENTER
         pctPaint.textSize = (radius * 0.56f).coerceAtLeast(8.5f * d)
         pctPaint.color = surface.primaryText
+        WidgetCanvasUtils.applyReadableTextStyle(pctPaint, surface, d)
         val fm = pctPaint.fontMetrics
         canvas.drawText("$pct%", cx, cy - (fm.ascent + fm.descent) / 2f, pctPaint)
     }
@@ -1441,13 +1504,18 @@ object BoostRenderer {
     private fun resolveAccent(
         pct: Int,
         themeStyle: WidgetThemeStyle,
-        isDark: Boolean,
-        palette: WidgetMaterialYouPalette?,
+        surface: WidgetCanvasUtils.SurfaceColors,
     ): Int {
         if (themeStyle == WidgetThemeStyle.MONOCHROME) {
-            return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+            return if (surface.isTranslucent) {
+                surface.primaryText
+            } else if (surface.isDark) {
+                Color.rgb(242, 243, 246)
+            } else {
+                Color.rgb(24, 25, 29)
+            }
         }
-        if (palette != null) {
+        surface.palette?.let { palette ->
             return if (pct >= 80) palette.tertiary else palette.primary
         }
         return when {

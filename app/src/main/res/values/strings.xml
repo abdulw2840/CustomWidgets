@@ -162,6 +162,39 @@
     <string name="focus_preset_15">15m</string>
     <string name="focus_preset_5">5m</string>
 
+    <!-- Liquid Glass Widget Variant Labels & Descriptions -->
+    <string name="ringer_mode_liquid_glass_widget_label">Ringer mode (Liquid Glass)</string>
+    <string name="ringer_mode_liquid_glass_widget_description">Optical Liquid Glass Silent, Vibrate, and Sound pill with dynamic text contrast</string>
+    <string name="boost_liquid_glass_widget_label">Boost &amp; Clean (Liquid Glass)</string>
+    <string name="boost_liquid_glass_widget_description">Optical Liquid Glass RAM cleaner with specular edges and adaptive contrast</string>
+    <string name="weather_liquid_glass_widget_label">Weather (Liquid Glass)</string>
+    <string name="weather_liquid_glass_widget_description">Optical Liquid Glass weather pill with wallpaper-aware legibility</string>
+    <string name="weather_square_liquid_glass_widget_label">Weather forecast (Liquid Glass)</string>
+    <string name="weather_square_liquid_glass_widget_description">Optical Liquid Glass square forecast card with translucent tray</string>
+    <string name="vitals_liquid_glass_widget_label">System Info (Liquid Glass)</string>
+    <string name="vitals_liquid_glass_widget_description">Optical Liquid Glass battery, CPU, RAM, and storage dashboard</string>
+    <string name="toggles_liquid_glass_widget_label">Quick Toggles (Liquid Glass)</string>
+    <string name="toggles_liquid_glass_widget_description">Optical Liquid Glass Flashlight, Auto-Rotate, and Caffeine capsule</string>
+    <string name="focus_liquid_glass_widget_label">Focus Timer (Liquid Glass)</string>
+    <string name="focus_liquid_glass_widget_description">Optical Liquid Glass Pomodoro countdown ring and controls</string>
+
+    <!-- Transparency, Translucent & Liquid Glass Appearance Controls -->
+    <string name="surface_style_label">Surface style</string>
+    <string name="surface_style_default">Default</string>
+    <string name="surface_style_translucent">Translucent</string>
+    <string name="surface_style_liquid_glass">Liquid Glass</string>
+    <string name="surface_opacity_label">Background opacity</string>
+    <string name="surface_opacity_value_pct">%1$d%%</string>
+    <string name="surface_preset_clear">Clear</string>
+    <string name="surface_preset_soft">Soft</string>
+    <string name="surface_preset_frost">Frost</string>
+    <string name="surface_preset_solid">Solid</string>
+    <string name="text_contrast_label">Text contrast (for transparent / glass)</string>
+    <string name="text_contrast_auto">Auto</string>
+    <string name="text_contrast_light">White</string>
+    <string name="text_contrast_dark">Dark</string>
+    <string name="surface_apply_all_widgets">Apply surface &amp; opacity to all widgets</string>
+
     <!-- Common -->
     <string name="save_and_apply">Save</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.customwidgets.app
 
+import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.widgets.boost.BoostController
 import com.customwidgets.app.widgets.focus.FocusTimerController
 import com.customwidgets.app.widgets.vitals.VitalsController
@@ -9,6 +10,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetHelpersTest {
+
+    @Test
+    fun surfaceDefaultOpacitiesMatchMode() {
+        assertEquals(100, WidgetPrefs.getDefaultOpacityPct(WidgetPrefs.SURFACE_MODE_SOLID))
+        assertEquals(50, WidgetPrefs.getDefaultOpacityPct(WidgetPrefs.SURFACE_MODE_TRANSLUCENT))
+        assertEquals(38, WidgetPrefs.getDefaultOpacityPct(WidgetPrefs.SURFACE_MODE_LIQUID_GLASS))
+    }
 
     @Test
     fun boostFormatSizeShortFormatsUnitsCleanly() {

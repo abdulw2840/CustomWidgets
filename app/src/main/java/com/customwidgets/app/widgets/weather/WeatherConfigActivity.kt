@@ -10,6 +10,8 @@ import androidx.lifecycle.coroutineScope
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.sync.WidgetSyncJobService
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
+import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +48,10 @@ class WeatherConfigActivity : AppCompatActivity() {
             180 -> rgInterval.check(R.id.rb_int_180)
             else -> rgInterval.check(R.id.rb_int_30)
         }
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         fun persistInputs() {
+            WidgetAppearanceHelper.save(this, appearance)
             val oldCity = WidgetPrefs.getWeatherCity(this)
             val newCity = etCity.text?.toString()?.trim().orEmpty()
             val oldUnit = WidgetPrefs.isWeatherFahrenheit(this)
@@ -96,6 +100,12 @@ class WeatherConfigActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btn_save_weather).setOnClickListener {
             persistInputs()
             val app = applicationContext
+            val syncAll = appearance.switchApplyAll.isChecked
+            if (syncAll) {
+                WidgetRenderExecutor.launchRender {
+                    WidgetAppearanceHelper.refreshAllWidgets(app)
+                }
+            }
             CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
                 WeatherWidgetUpdater.refreshAll(app, forceFetch = true)
             }

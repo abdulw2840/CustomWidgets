@@ -13,6 +13,7 @@ import androidx.lifecycle.coroutineScope
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.root.RootRingerManager
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.customwidgets.app.widgets.boost.BaseBoostWidgetProvider
 import com.customwidgets.app.widgets.weather.WeatherWidgetUpdater
@@ -45,6 +46,7 @@ class RingerModeConfigActivity : AppCompatActivity() {
 
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_ringer_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         tvRootStatus = findViewById(R.id.tv_root_status)
         updateStatusLabel()
@@ -76,11 +78,10 @@ class RingerModeConfigActivity : AppCompatActivity() {
             }
             WidgetPrefs.setRingerTheme(this, mode)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+            WidgetAppearanceHelper.save(this, appearance)
 
             WidgetRenderExecutor.launchRender {
-                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
-                WeatherWidgetUpdater.renderAllCached(applicationContext)
-                BaseBoostWidgetProvider.updateAllActive(applicationContext)
+                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(

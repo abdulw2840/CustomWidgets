@@ -12,6 +12,7 @@ import androidx.lifecycle.coroutineScope
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.root.RootRingerManager
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -58,6 +59,7 @@ class VitalsConfigActivity : AppCompatActivity() {
             WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_vitals_theme_dark)
             else -> rgTheme.check(R.id.rb_vitals_theme_auto)
         }
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         tvStatus = findViewById(R.id.tv_vitals_root_status)
         updateStatus()
@@ -92,9 +94,10 @@ class VitalsConfigActivity : AppCompatActivity() {
                 else -> WidgetPrefs.THEME_AUTO
             }
             WidgetPrefs.setRingerTheme(this, themeMode)
+            WidgetAppearanceHelper.save(this, appearance)
 
             WidgetRenderExecutor.launchRender {
-                BaseVitalsWidgetProvider.updateAllActive(applicationContext)
+                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(

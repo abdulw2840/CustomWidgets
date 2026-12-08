@@ -37,6 +37,7 @@ object QuickTogglesRenderer {
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
         state: QuickTogglesController.ToggleState,
         boxWidthDp: Float,
         boxHeightDp: Float,
@@ -62,7 +63,7 @@ object QuickTogglesRenderer {
         val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scratch = WidgetCanvasUtils.scratch()
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val touchRect: RectF = if (isSquare) {
             renderSquareCard(
                 context = context,
@@ -145,6 +146,7 @@ object QuickTogglesRenderer {
 
         val states = booleanArrayOf(state.torchOn, state.autoRotateOn, state.caffeineOn)
         val inactiveIconColor = when {
+            surface.isTranslucent -> surface.secondaryText
             surface.palette != null -> ColorUtils.setAlphaComponent(surface.palette.onSurfaceVariant, 215)
             surface.isDark -> Color.argb(185, 212, 216, 224)
             else -> Color.argb(178, 70, 76, 88)
@@ -176,15 +178,21 @@ object QuickTogglesRenderer {
             }
 
             scratch.fillPaint.shader = null
-            scratch.fillPaint.color = if (isOn) accent else surface.surfaceVariant
+            scratch.fillPaint.color = when {
+                isOn && surface.isLiquidGlass -> ColorUtils.setAlphaComponent(accent, 222)
+                isOn -> accent
+                else -> surface.surfaceVariant
+            }
             canvas.drawCircle(cx, cy, r, scratch.fillPaint)
 
+            scratch.strokePaint.shader = null
             scratch.strokePaint.pathEffect = null
             scratch.strokePaint.strokeWidth = if (isOn) 1.8f * d else 1f * d
-            scratch.strokePaint.color = if (isOn) {
-                accent
-            } else {
-                ColorUtils.setAlphaComponent(surface.outline, 130)
+            scratch.strokePaint.color = when {
+                isOn && surface.isLiquidGlass -> ColorUtils.blendARGB(accent, Color.WHITE, 0.35f)
+                isOn -> accent
+                surface.isLiquidGlass -> Color.argb(if (surface.textOnLight) 115 else 95, 255, 255, 255)
+                else -> ColorUtils.setAlphaComponent(surface.outline, 130)
             }
             canvas.drawCircle(cx, cy, r, scratch.strokePaint)
 
@@ -251,6 +259,7 @@ object QuickTogglesRenderer {
         p.textSize = (ch * 0.080f).coerceIn(10f * d, 13f * d)
         p.color = surface.secondaryText
         p.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         val hFm = p.fontMetrics
         canvas.drawText(
             WidgetCanvasUtils.fitTextWithEllipsis(
@@ -287,15 +296,23 @@ object QuickTogglesRenderer {
             canvas.save()
             canvas.scale(scale, scale, rowRect.centerX(), rowRect.centerY())
 
-            scratch.fillPaint.shader = null
-            scratch.fillPaint.color = if (isOn) accent else surface.surfaceVariant
-            canvas.drawRoundRect(rowRect, rowH / 2f, rowH / 2f, scratch.fillPaint)
-
-            if (!isOn) {
-                scratch.strokePaint.pathEffect = null
-                scratch.strokePaint.strokeWidth = 0.85f * d
-                scratch.strokePaint.color = ColorUtils.setAlphaComponent(surface.outline, 105)
-                canvas.drawRoundRect(rowRect, rowH / 2f, rowH / 2f, scratch.strokePaint)
+            val rowFill = when {
+                isOn && surface.isLiquidGlass -> ColorUtils.setAlphaComponent(accent, 220)
+                isOn -> accent
+                else -> surface.surfaceVariant
+            }
+            if (surface.isLiquidGlass) {
+                WidgetCanvasUtils.drawInnerGlassPill(canvas, rowRect, rowH / 2f, rowFill, surface, d, scratch)
+            } else {
+                scratch.fillPaint.shader = null
+                scratch.fillPaint.color = rowFill
+                canvas.drawRoundRect(rowRect, rowH / 2f, rowH / 2f, scratch.fillPaint)
+                if (!isOn) {
+                    scratch.strokePaint.pathEffect = null
+                    scratch.strokePaint.strokeWidth = 0.85f * d
+                    scratch.strokePaint.color = ColorUtils.setAlphaComponent(surface.outline, 105)
+                    canvas.drawRoundRect(rowRect, rowH / 2f, rowH / 2f, scratch.strokePaint)
+                }
             }
 
             val iconCx = rowRect.left + rowH * 0.54f
@@ -320,8 +337,9 @@ object QuickTogglesRenderer {
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             p.textSize = (rowH * 0.30f).coerceIn(8f * d, 11f * d)
             p.textAlign = Paint.Align.RIGHT
+            if (isOn) p.clearShadowLayer() else WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
             p.color = if (isOn) {
-                ColorUtils.setAlphaComponent(activeGlyphColor(themeStyle, surface), 215)
+                ColorUtils.setAlphaComponent(activeGlyphColor(themeStyle, surface), 225)
             } else {
                 surface.secondaryText
             }

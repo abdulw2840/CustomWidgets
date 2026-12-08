@@ -72,8 +72,8 @@ object FocusTimerRenderer {
         val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scratch = WidgetCanvasUtils.scratch()
-        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle)
-        val accent = resolveAccent(state, themeStyle, surface.isDark, surface.palette)
+        val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
+        val accent = resolveAccent(state, themeStyle, surface)
 
         val progress = if (state.totalMs > 0L) {
             (state.remainingMs.toFloat() / state.totalMs.toFloat()).coerceIn(0f, 1f)
@@ -261,6 +261,7 @@ object FocusTimerRenderer {
         p.textAlign = Paint.Align.CENTER
         p.color = accent
         p.textSize = (pillH * 0.155f).coerceIn(7.5f * d, 9.5f * d)
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         val labelFm = p.fontMetrics
         val labelText = if (state.completedSessions > 0 && !state.running) {
             "$phaseLabel • ${state.completedSessions}"
@@ -283,6 +284,7 @@ object FocusTimerRenderer {
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             p.textAlign = Paint.Align.CENTER
             p.color = surface.primaryText
+            WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
             p.textSize = WidgetCanvasUtils.computeFitTextSize(timeText, p, centerMaxW, timePx, 10f * d)
             val tFm = p.fontMetrics
             canvas.drawText(
@@ -321,28 +323,28 @@ object FocusTimerRenderer {
         canvas.save()
         canvas.scale(pressScale, pressScale, cx, cy)
 
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = surface.surface
-        canvas.drawCircle(cx, cy, r, scratch.fillPaint)
+        WidgetCanvasUtils.drawCircleSurface(canvas, cx, cy, r, surface, d, scratch)
 
-        scratch.fillPaint.shader = RadialGradient(
-            cx,
-            cy,
-            r * 0.92f,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(accent, if (surface.isDark) 42 else 28),
-                Color.TRANSPARENT,
-            ),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(cx, cy, r * 0.92f, scratch.fillPaint)
-        scratch.fillPaint.shader = null
-
-        scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeWidth = 1f * d
-        scratch.strokePaint.color = surface.outline
-        canvas.drawCircle(cx, cy, r, scratch.strokePaint)
+        if (!surface.isTranslucent || surface.surfaceAlphaRatio > 0.12f) {
+            val orbAlpha = if (surface.isTranslucent) {
+                (26 * surface.surfaceAlphaRatio).roundToInt().coerceAtLeast(8)
+            } else {
+                if (surface.isDark) 42 else 28
+            }
+            scratch.fillPaint.shader = RadialGradient(
+                cx,
+                cy,
+                r * 0.92f,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(accent, orbAlpha),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(cx, cy, r * 0.92f, scratch.fillPaint)
+            scratch.fillPaint.shader = null
+        }
 
         val ringInset = (r * 0.14f).coerceIn(4f * d, 9f * d)
         val ringStroke = (r * 0.095f).coerceIn(2.6f * d, 4.8f * d)
@@ -373,6 +375,7 @@ object FocusTimerRenderer {
         val p = scratch.textPaint
         p.textAlign = Paint.Align.CENTER
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
 
         if (r >= 28f * d) {
             p.color = accent
@@ -425,19 +428,26 @@ object FocusTimerRenderer {
 
         WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, min(cw, ch) * 0.16f, surface, d, scratch)
 
-        scratch.fillPaint.shader = RadialGradient(
-            cardRect.centerX(),
-            cardRect.top + ch * 0.42f,
-            min(cw, ch) * 0.44f,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(accent, if (surface.isDark) 40 else 24),
-                Color.TRANSPARENT,
-            ),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(cardRect.centerX(), cardRect.top + ch * 0.42f, min(cw, ch) * 0.44f, scratch.fillPaint)
-        scratch.fillPaint.shader = null
+        if (!surface.isTranslucent || surface.surfaceAlphaRatio > 0.12f) {
+            val orbAlpha = if (surface.isTranslucent) {
+                (26 * surface.surfaceAlphaRatio).roundToInt().coerceAtLeast(8)
+            } else {
+                if (surface.isDark) 40 else 24
+            }
+            scratch.fillPaint.shader = RadialGradient(
+                cardRect.centerX(),
+                cardRect.top + ch * 0.42f,
+                min(cw, ch) * 0.44f,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(accent, orbAlpha),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(cardRect.centerX(), cardRect.top + ch * 0.42f, min(cw, ch) * 0.44f, scratch.fillPaint)
+            scratch.fillPaint.shader = null
+        }
 
         val innerPad = (min(cw, ch) * 0.085f).coerceIn(8f * d, 13f * d)
         val p = scratch.textPaint
@@ -445,6 +455,7 @@ object FocusTimerRenderer {
         p.textSize = (ch * 0.078f).coerceIn(9.5f * d, 12.5f * d)
         p.color = accent
         p.textAlign = Paint.Align.LEFT
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         val hFm = p.fontMetrics
         canvas.drawText(phaseLabel, cardRect.left + innerPad, cardRect.top + innerPad - hFm.ascent, p)
 
@@ -499,15 +510,21 @@ object FocusTimerRenderer {
         }
 
         // Bottom Controls
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = accent
-        canvas.drawRoundRect(playRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
+        val playFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(accent, 224) else accent
+        if (surface.isLiquidGlass) {
+            WidgetCanvasUtils.drawInnerGlassPill(canvas, playRect, btnH / 2f, playFill, surface, d, scratch)
+        } else {
+            scratch.fillPaint.shader = null
+            scratch.fillPaint.color = playFill
+            canvas.drawRoundRect(playRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
+        }
         val glyphOnAccent = surface.palette?.onPrimary
-            ?: if (surface.isDark) Color.rgb(20, 22, 26) else Color.WHITE
+            ?: if (surface.isDark && themeStyle == WidgetThemeStyle.MONOCHROME) Color.rgb(20, 22, 26) else Color.WHITE
 
         // Icon + Label inside Start/Pause pill
         val btnGlyphSize = btnH * 0.46f
         val btnText = if (state.running) "Pause" else "Start"
+        p.clearShadowLayer()
         p.textAlign = Paint.Align.LEFT
         p.color = glyphOnAccent
         p.textSize = (btnH * 0.36f).coerceIn(9.5f * d, 12.5f * d)
@@ -519,8 +536,8 @@ object FocusTimerRenderer {
         canvas.drawText(btnText, pairLeft + btnGlyphSize + 2f * d, playRect.centerY() - (bFm.ascent + bFm.descent) / 2f, p)
 
         // Reset / Cycle Preset button
-        scratch.fillPaint.color = surface.surfaceVariant
-        canvas.drawRoundRect(resetRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
+        WidgetCanvasUtils.drawInnerGlassPill(canvas, resetRect, btnH / 2f, surface.surfaceVariant, surface, d, scratch)
+        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         p.textAlign = Paint.Align.CENTER
         p.color = surface.primaryText
         val isResettable = state.running || state.remainingMs < state.totalMs - 1000L

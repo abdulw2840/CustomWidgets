@@ -1,12 +1,14 @@
 package com.customwidgets.app
 
 import android.app.Application
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -14,6 +16,7 @@ import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.sync.WidgetSyncJobService
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.customwidgets.app.widgets.boost.BaseBoostWidgetProvider
+import com.customwidgets.app.widgets.clock.ClockWidgetProvider
 import com.customwidgets.app.widgets.focus.BaseFocusTimerWidgetProvider
 import com.customwidgets.app.widgets.ringer.BaseRingerModeWidgetProvider
 import com.customwidgets.app.widgets.toggles.BaseQuickTogglesWidgetProvider
@@ -27,6 +30,18 @@ import com.customwidgets.app.widgets.weather.WeatherWidgetUpdater
 class CustomWidgetsApp : Application() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun refreshAllVisualWidgets() {
+        WidgetRenderExecutor.launchRender {
+            BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+            WeatherWidgetUpdater.renderAllCached(applicationContext)
+            BaseBoostWidgetProvider.updateAllActive(applicationContext)
+            BaseVitalsWidgetProvider.updateAllActive(applicationContext)
+            BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+            BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)
+            ClockWidgetProvider.updateAll(applicationContext)
+        }
+    }
 
     private val systemChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -45,16 +60,7 @@ class CustomWidgetsApp : Application() {
                     }
                 }
 
-                Intent.ACTION_CONFIGURATION_CHANGED -> {
-                    WidgetRenderExecutor.launchRender {
-                        BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
-                        WeatherWidgetUpdater.renderAllCached(applicationContext)
-                        BaseBoostWidgetProvider.updateAllActive(applicationContext)
-                        BaseVitalsWidgetProvider.updateAllActive(applicationContext)
-                        BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
-                        BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)
-                    }
-                }
+                Intent.ACTION_CONFIGURATION_CHANGED -> refreshAllVisualWidgets()
             }
         }
     }
@@ -90,6 +96,14 @@ class CustomWidgetsApp : Application() {
         runCatching {
             getSystemService(CameraManager::class.java)
                 ?.registerTorchCallback(torchCallback, mainHandler)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            runCatching {
+                WallpaperManager.getInstance(this).addOnColorsChangedListener(
+                    { _, _ -> refreshAllVisualWidgets() },
+                    mainHandler,
+                )
+            }
         }
         WidgetSyncJobService.ensureRingerSyncScheduled(this)
         WidgetSyncJobService.syncTogglesSchedule(this)

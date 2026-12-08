@@ -138,6 +138,8 @@
 
                 </RadioGroup>
 
+                <include layout="@layout/include_widget_appearance" />
+
                 <TextView
                     android:id="@+id/tv_vitals_root_status"
                     android:layout_width="match_parent"

@@ -13,6 +13,7 @@ import androidx.lifecycle.coroutineScope
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.root.RootRingerManager
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -43,6 +44,7 @@ class QuickTogglesConfigActivity : AppCompatActivity() {
 
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_toggles_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         tvStatus = findViewById(R.id.tv_toggles_status)
         updateStatus()
@@ -79,9 +81,10 @@ class QuickTogglesConfigActivity : AppCompatActivity() {
             }
             WidgetPrefs.setRingerTheme(this, mode)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
+            WidgetAppearanceHelper.save(this, appearance)
 
             WidgetRenderExecutor.launchRender {
-                BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(

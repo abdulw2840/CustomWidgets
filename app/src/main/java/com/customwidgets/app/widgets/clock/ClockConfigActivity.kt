@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
+import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 
@@ -28,11 +30,19 @@ class ClockConfigActivity : AppCompatActivity() {
         val switchDark = findViewById<MaterialSwitch>(R.id.switch_clock_dark_text)
         switchDate.isChecked = WidgetPrefs.isClockShowDate(this)
         switchDark.isChecked = WidgetPrefs.isClockDarkText(this)
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         findViewById<MaterialButton>(R.id.btn_save_clock).setOnClickListener {
             WidgetPrefs.setClockShowDate(this, switchDate.isChecked)
             WidgetPrefs.setClockDarkText(this, switchDark.isChecked)
-            ClockWidgetProvider.updateAll(this)
+            WidgetAppearanceHelper.save(this, appearance)
+            if (appearance.switchApplyAll.isChecked) {
+                WidgetRenderExecutor.launchRender {
+                    WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
+                }
+            } else {
+                ClockWidgetProvider.updateAll(this)
+            }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(
                     RESULT_OK,

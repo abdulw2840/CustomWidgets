@@ -57,6 +57,7 @@ abstract class BaseFocusTimerWidgetProvider(
             FocusTimerWidgetProvider::class.java to WidgetThemeStyle.COLOR,
             FocusTimerMonochromeWidgetProvider::class.java to WidgetThemeStyle.MONOCHROME,
             FocusTimerMaterialYouWidgetProvider::class.java to WidgetThemeStyle.MATERIAL_YOU,
+            FocusTimerLiquidGlassWidgetProvider::class.java to WidgetThemeStyle.LIQUID_GLASS,
         )
 
         fun updateAllActive(
@@ -178,3 +179,6 @@ class FocusTimerMonochromeWidgetProvider :
 
 class FocusTimerMaterialYouWidgetProvider :
     BaseFocusTimerWidgetProvider(WidgetThemeStyle.MATERIAL_YOU)
+
+class FocusTimerLiquidGlassWidgetProvider :
+    BaseFocusTimerWidgetProvider(WidgetThemeStyle.LIQUID_GLASS)

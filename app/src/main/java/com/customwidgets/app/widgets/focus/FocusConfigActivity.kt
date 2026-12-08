@@ -7,6 +7,7 @@ import android.widget.RadioGroup
 import androidx.appcompat.app.AppCompatActivity
 import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
+import com.customwidgets.app.widgets.WidgetAppearanceHelper
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -51,6 +52,7 @@ class FocusConfigActivity : AppCompatActivity() {
             WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_focus_theme_dark)
             else -> rgTheme.check(R.id.rb_focus_theme_auto)
         }
+        val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         findViewById<MaterialButton>(R.id.btn_focus_save).setOnClickListener {
             val shape = if (rgShape.checkedRadioButtonId == R.id.rb_focus_circle) {
@@ -84,9 +86,10 @@ class FocusConfigActivity : AppCompatActivity() {
                 else -> WidgetPrefs.THEME_AUTO
             }
             WidgetPrefs.setRingerTheme(this, themeMode)
+            WidgetAppearanceHelper.save(this, appearance)
 
             WidgetRenderExecutor.launchRender {
-                BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)
+                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 setResult(

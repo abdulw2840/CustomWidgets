@@ -98,9 +98,11 @@ object WeatherWidgetUpdater {
         ProviderSpec(WeatherPillWidgetProvider::class.java, isSquare = false, WidgetThemeStyle.COLOR),
         ProviderSpec(WeatherPillMonochromeWidgetProvider::class.java, isSquare = false, WidgetThemeStyle.MONOCHROME),
         ProviderSpec(WeatherPillMaterialYouWidgetProvider::class.java, isSquare = false, WidgetThemeStyle.MATERIAL_YOU),
+        ProviderSpec(WeatherPillLiquidGlassWidgetProvider::class.java, isSquare = false, WidgetThemeStyle.LIQUID_GLASS),
         ProviderSpec(WeatherSquareWidgetProvider::class.java, isSquare = true, WidgetThemeStyle.COLOR),
         ProviderSpec(WeatherSquareMonochromeWidgetProvider::class.java, isSquare = true, WidgetThemeStyle.MONOCHROME),
         ProviderSpec(WeatherSquareMaterialYouWidgetProvider::class.java, isSquare = true, WidgetThemeStyle.MATERIAL_YOU),
+        ProviderSpec(WeatherSquareLiquidGlassWidgetProvider::class.java, isSquare = true, WidgetThemeStyle.LIQUID_GLASS),
     )
 
     private val refreshingFlag = AtomicBoolean(false)
@@ -302,6 +304,7 @@ object WeatherWidgetUpdater {
             val bitmap = WeatherSquareRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
+                widgetId = widgetId,
                 boxWidthDp = boxW,
                 boxHeightDp = boxH,
                 isRefreshing = isRefreshing,
@@ -321,6 +324,7 @@ object WeatherWidgetUpdater {
             val bitmap = WeatherPillRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
+                widgetId = widgetId,
                 boxWidthDp = boxW,
                 boxHeightDp = boxH,
                 isRefreshing = isRefreshing,
@@ -346,6 +350,9 @@ class WeatherPillMonochromeWidgetProvider :
 class WeatherPillMaterialYouWidgetProvider :
     BaseWeatherWidgetProvider(isSquare = false, themeStyle = WidgetThemeStyle.MATERIAL_YOU)
 
+class WeatherPillLiquidGlassWidgetProvider :
+    BaseWeatherWidgetProvider(isSquare = false, themeStyle = WidgetThemeStyle.LIQUID_GLASS)
+
 class WeatherSquareWidgetProvider :
     BaseWeatherWidgetProvider(isSquare = true, themeStyle = WidgetThemeStyle.COLOR)
 
@@ -354,3 +361,6 @@ class WeatherSquareMonochromeWidgetProvider :
 
 class WeatherSquareMaterialYouWidgetProvider :
     BaseWeatherWidgetProvider(isSquare = true, themeStyle = WidgetThemeStyle.MATERIAL_YOU)
+
+class WeatherSquareLiquidGlassWidgetProvider :
+    BaseWeatherWidgetProvider(isSquare = true, themeStyle = WidgetThemeStyle.LIQUID_GLASS)

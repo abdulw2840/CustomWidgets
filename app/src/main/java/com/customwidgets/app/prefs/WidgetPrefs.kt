@@ -1,7 +1,9 @@
 package com.customwidgets.app.prefs
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import com.customwidgets.app.widgets.WidgetThemeStyle
 
 /** Lightweight preferences backed by SharedPreferences across all CustomWidgets providers. */
 object WidgetPrefs {
@@ -17,6 +19,19 @@ object WidgetPrefs {
 
     const val BOOST_SHAPE_AUTO = SHAPE_AUTO
     const val BOOST_SHAPE_CIRCLE = SHAPE_CIRCLE
+
+    const val SURFACE_MODE_DEFAULT = 0
+    const val SURFACE_MODE_SOLID = 1
+    const val SURFACE_MODE_TRANSLUCENT = 2
+    const val SURFACE_MODE_LIQUID_GLASS = 3
+
+    const val TEXT_CONTRAST_AUTO = 0
+    const val TEXT_CONTRAST_LIGHT = 1
+    const val TEXT_CONTRAST_DARK = 2
+
+    private const val KEY_SURFACE_MODE_GLOBAL = "surface_mode_global"
+    private const val KEY_SURFACE_OPACITY_GLOBAL = "surface_opacity_global"
+    private const val KEY_TEXT_CONTRAST_GLOBAL = "text_contrast_global"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -58,6 +73,108 @@ object WidgetPrefs {
 
     fun setRingerHapticsEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("ringer_haptics", enabled).apply()
+    }
+
+    /** Resolves provider theme variant for [widgetId] when configured from launcher Settings. */
+    fun resolveWidgetThemeStyle(context: Context, widgetId: Int): WidgetThemeStyle {
+        if (widgetId <= 0) return WidgetThemeStyle.COLOR
+        val providerCls = runCatching {
+            AppWidgetManager.getInstance(context.applicationContext)
+                ?.getAppWidgetInfo(widgetId)
+                ?.provider
+                ?.className
+        }.getOrNull().orEmpty()
+        return when {
+            providerCls.contains("LiquidGlass") -> WidgetThemeStyle.LIQUID_GLASS
+            providerCls.contains("MaterialYou") -> WidgetThemeStyle.MATERIAL_YOU
+            providerCls.contains("Monochrome") -> WidgetThemeStyle.MONOCHROME
+            else -> WidgetThemeStyle.COLOR
+        }
+    }
+
+    fun getRawSurfaceModeOverride(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val global = sp.getInt(KEY_SURFACE_MODE_GLOBAL, SURFACE_MODE_DEFAULT)
+        return if (widgetId > 0) sp.getInt("surface_mode_id_$widgetId", global) else global
+    }
+
+    fun getEffectiveSurfaceMode(
+        context: Context,
+        widgetId: Int,
+        themeStyle: WidgetThemeStyle,
+    ): Int {
+        val raw = getRawSurfaceModeOverride(context, widgetId)
+        if (raw != SURFACE_MODE_DEFAULT) return raw
+        return if (themeStyle == WidgetThemeStyle.LIQUID_GLASS) {
+            SURFACE_MODE_LIQUID_GLASS
+        } else {
+            SURFACE_MODE_SOLID
+        }
+    }
+
+    fun getDefaultOpacityPct(effectiveMode: Int): Int = when (effectiveMode) {
+        SURFACE_MODE_LIQUID_GLASS -> 38
+        SURFACE_MODE_TRANSLUCENT -> 50
+        else -> 100
+    }
+
+    fun getSurfaceOpacityPct(
+        context: Context,
+        widgetId: Int,
+        effectiveMode: Int,
+    ): Int {
+        val sp = prefs(context)
+        val perWidget = if (widgetId > 0) sp.getInt("surface_opacity_id_$widgetId", -1) else -1
+        if (perWidget in 0..100) return perWidget
+        val rawOverride = getRawSurfaceModeOverride(context, widgetId)
+        val globalOpacity = sp.getInt(KEY_SURFACE_OPACITY_GLOBAL, -1)
+        if (rawOverride != SURFACE_MODE_DEFAULT && globalOpacity in 0..100) {
+            return globalOpacity
+        }
+        return getDefaultOpacityPct(effectiveMode)
+    }
+
+    fun getTextContrastMode(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val global = sp.getInt(KEY_TEXT_CONTRAST_GLOBAL, TEXT_CONTRAST_AUTO)
+        return if (widgetId > 0) sp.getInt("text_contrast_id_$widgetId", global) else global
+    }
+
+    fun saveSurfaceAppearance(
+        context: Context,
+        widgetId: Int,
+        surfaceMode: Int,
+        opacityPct: Int,
+        textContrastMode: Int,
+        applyToAll: Boolean,
+    ) {
+        val sp = prefs(context)
+        val clampedOpacity = opacityPct.coerceIn(0, 100)
+        val editor = sp.edit()
+        if (widgetId > 0) {
+            editor.putInt("surface_mode_id_$widgetId", surfaceMode)
+            editor.putInt("surface_opacity_id_$widgetId", clampedOpacity)
+            editor.putInt("text_contrast_id_$widgetId", textContrastMode)
+        }
+        if (applyToAll || widgetId <= 0) {
+            sp.all.keys.forEach { key ->
+                if (
+                    key.startsWith("surface_mode_id_") ||
+                    key.startsWith("surface_opacity_id_") ||
+                    key.startsWith("text_contrast_id_")
+                ) {
+                    editor.remove(key)
+                }
+            }
+            editor.putInt(KEY_SURFACE_MODE_GLOBAL, surfaceMode)
+            if (surfaceMode == SURFACE_MODE_DEFAULT) {
+                editor.remove(KEY_SURFACE_OPACITY_GLOBAL)
+            } else {
+                editor.putInt(KEY_SURFACE_OPACITY_GLOBAL, clampedOpacity)
+            }
+            editor.putInt(KEY_TEXT_CONTRAST_GLOBAL, textContrastMode)
+        }
+        editor.apply()
     }
 
     // --- Google Sans Clock Widget ---
