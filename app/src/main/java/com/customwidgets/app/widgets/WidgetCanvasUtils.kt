@@ -119,6 +119,9 @@ object WidgetCanvasUtils {
         strokePaint.pathEffect = null
         textPaint.clearShadowLayer()
         textPaint.shader = null
+        textPaint.fontVariationSettings = null
+        textPaint.fontFeatureSettings = null
+        textPaint.letterSpacing = 0f
     }
 
     /** Samples system wallpaper luminance & primary hue without storage permission (API 27+). */

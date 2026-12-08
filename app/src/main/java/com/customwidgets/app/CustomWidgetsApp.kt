@@ -57,6 +57,17 @@ class CustomWidgetsApp : Application() {
                 Intent.ACTION_USER_PRESENT -> {
                     WidgetRenderExecutor.launchRender {
                         BaseVitalsWidgetProvider.updateAllActive(applicationContext)
+                        ClockWidgetProvider.updateAll(applicationContext)
+                    }
+                }
+
+                Intent.ACTION_TIME_TICK,
+                Intent.ACTION_SCREEN_ON,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_DATE_CHANGED -> {
+                    WidgetRenderExecutor.launchRender {
+                        ClockWidgetProvider.updateAll(applicationContext)
                     }
                 }
 
@@ -86,6 +97,11 @@ class CustomWidgetsApp : Application() {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,
@@ -107,5 +123,6 @@ class CustomWidgetsApp : Application() {
         }
         WidgetSyncJobService.ensureRingerSyncScheduled(this)
         WidgetSyncJobService.syncTogglesSchedule(this)
+        ClockWidgetProvider.syncMinuteTickSchedule(this)
     }
 }

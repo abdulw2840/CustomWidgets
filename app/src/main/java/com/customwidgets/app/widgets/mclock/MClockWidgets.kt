@@ -18,62 +18,72 @@ import android.widget.RemoteViews
 import com.customwidgets.app.R
 
 val MCLOCK_OPTIONS = listOf(
-    "square" to "Square shape", "ampm" to "AM / PM", "day" to "Day",
-    "date" to "Date", "zone" to "Time zone", "seconds" to "Seconds",
+    "square" to "Square shape",
+    "ampm" to "AM / PM",
+    "day" to "Day",
+    "date" to "Date",
+    "zone" to "Time zone",
+    "seconds" to "Seconds",
 )
 
 fun mclockPrefs(c: Context) = c.getSharedPreferences("mclock", Context.MODE_PRIVATE)
 fun mclockOn(c: Context, id: Int, key: String) =
     mclockPrefs(c).getBoolean("$key$id", key != "seconds" && key != "square")
 
-/** Builds a square face for a w x h (dp) widget. Every size is a fraction of the face side. */
-fun mclockFace(c: Context, analog: Boolean, w: Float, h: Float, on: (String) -> Boolean): RemoteViews {
+/** Builds an analog clock face for a w x h (dp) widget. Every size is a fraction of the face side. */
+fun mclockFace(c: Context, w: Float, h: Float, on: (String) -> Boolean): RemoteViews {
     val d = c.resources.displayMetrics.density
     val s = (minOf(w, h) * 0.96f).coerceAtLeast(40f)
-    val v = RemoteViews(c.packageName, if (analog) R.layout.mclk_analog else R.layout.mclk_digital)
+    val v = RemoteViews(c.packageName, R.layout.mclk_analog)
     val px = (((w - s) / 2).coerceAtLeast(0f) * d).toInt()
     val py = (((h - s) / 2).coerceAtLeast(0f) * d).toInt()
     v.setViewPadding(android.R.id.background, px, py, px, py)
-    v.setImageViewResource(R.id.mclk_bg, if (on("square")) R.drawable.mclk_bg_square else R.drawable.mclk_bg_circle)
+    v.setImageViewResource(
+        R.id.mclk_bg,
+        if (on("square")) R.drawable.mclk_bg_square else R.drawable.mclk_bg_circle,
+    )
     fun text(view: Int, show: Boolean, size: Float, f12: String, f24: String = f12) {
         v.setViewVisibility(view, if (show) View.VISIBLE else View.GONE)
         v.setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_DIP, s * size)
         v.setCharSequence(view, "setFormat12Hour", f12)
         v.setCharSequence(view, "setFormat24Hour", f24)
     }
-    val label = if (analog) 0.072f else 0.08f
+    val label = 0.072f
     // Small faces drop secondary labels so they stay readable
-    text(R.id.mclk_day, on("day") && s >= 100, label, if (analog) "EEE" else "EEEE")
+    text(R.id.mclk_day, on("day") && s >= 100, label, "EEE")
     text(R.id.mclk_date, on("date") && s >= 100, label, "d MMM")
     text(R.id.mclk_zone, on("zone") && s >= 115, 0.068f, "zzz")
     text(R.id.mclk_ampm, on("ampm") && !DateFormat.is24HourFormat(c), label, "a", "")
-    if (analog) {
-        val inset = (s * 0.22f * d).toInt()
-        v.setViewPadding(R.id.mclk_top, 0, inset, 0, 0)
-        v.setViewPadding(R.id.mclk_bottom, 0, 0, 0, inset)
-        if (Build.VERSION.SDK_INT >= 31) {
-            val hand = if (on("seconds")) Icon.createWithResource(c, R.drawable.mclk_second) else null
-            v.setIcon(R.id.mclk_analog, "setSecondHand", hand)
-        }
-    } else {
-        val sec = if (on("seconds")) ":ss" else ""
-        text(R.id.mclk_time, true, if (on("seconds")) 0.17f else 0.25f, "h:mm$sec", "HH:mm$sec")
+
+    val inset = (s * 0.22f * d).toInt()
+    v.setViewPadding(R.id.mclk_top, 0, inset, 0, 0)
+    v.setViewPadding(R.id.mclk_bottom, 0, 0, 0, inset)
+    if (Build.VERSION.SDK_INT >= 31) {
+        val hand = if (on("seconds")) Icon.createWithResource(c, R.drawable.mclk_second) else null
+        v.setIcon(R.id.mclk_analog, "setSecondHand", hand)
     }
     return v
 }
 
 fun renderMClock(c: Context, m: AppWidgetManager, id: Int) {
-    val analog = m.getAppWidgetInfo(id)?.provider?.className == AnalogMClockProvider::class.java.name
     val o = m.getAppWidgetOptions(id)
-    val click = PendingIntent.getActivity(c, id, Intent(AlarmClock.ACTION_SHOW_ALARMS), PendingIntent.FLAG_IMMUTABLE)
-    fun face(w: Float, h: Float) = mclockFace(c, analog, w, h) { mclockOn(c, id, it) }
+    val alarmIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val click = PendingIntent.getActivity(
+        c,
+        id,
+        alarmIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    fun face(w: Float, h: Float) = mclockFace(c, w, h) { mclockOn(c, id, it) }
         .also { it.setOnClickPendingIntent(android.R.id.background, click) }
     fun dim(key: String) = o.getInt(key).takeIf { it > 0 }?.toFloat() ?: 150f
 
     @Suppress("DEPRECATION")
     val sizes = if (Build.VERSION.SDK_INT >= 31) {
         o.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-    } else null
+    } else {
+        null
+    }
 
     val views = if (Build.VERSION.SDK_INT >= 31 && !sizes.isNullOrEmpty()) {
         RemoteViews(sizes.associateWith { face(it.width, it.height) })
@@ -86,10 +96,14 @@ fun renderMClock(c: Context, m: AppWidgetManager, id: Int) {
     m.updateAppWidget(id, views)
 }
 
-abstract class MClockProvider : AppWidgetProvider() {
+class AnalogMClockProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        val changed = listOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED)
+        val changed = listOf(
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED,
+        )
         if (intent.action in changed) {
             val m = AppWidgetManager.getInstance(context)
             onUpdate(context, m, m.getAppWidgetIds(ComponentName(context, javaClass)))
@@ -108,6 +122,3 @@ abstract class MClockProvider : AppWidgetProvider() {
         editor.apply()
     }
 }
-
-class AnalogMClockProvider : MClockProvider()
-class DigitalMClockProvider : MClockProvider()

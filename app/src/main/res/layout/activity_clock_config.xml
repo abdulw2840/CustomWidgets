@@ -28,11 +28,27 @@
                     android:text="@string/clock_config_title"
                     android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/clock_config_font"
+                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_clock_pick_font"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="start|center_vertical"
+                    android:text="@string/clock_config_font" />
+
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switch_clock_date"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="10dp"
                     android:text="@string/clock_config_show_date" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch

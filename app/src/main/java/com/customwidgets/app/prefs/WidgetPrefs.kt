@@ -177,7 +177,7 @@ object WidgetPrefs {
         editor.apply()
     }
 
-    // --- Google Sans Clock Widget ---
+    // --- Digital Clock Widget ---
 
     fun isClockShowDate(context: Context): Boolean =
         prefs(context).getBoolean("clock_show_date", true)
@@ -191,6 +191,20 @@ object WidgetPrefs {
 
     fun setClockDarkText(context: Context, dark: Boolean) {
         prefs(context).edit().putBoolean("clock_dark_text", dark).apply()
+    }
+
+    fun getClockFont(context: Context, widgetId: Int = -1): Int {
+        val sp = prefs(context)
+        val def = sp.getInt("clock_font_id", 0)
+        return if (widgetId > 0) sp.getInt("clock_font_id_$widgetId", def) else def
+    }
+
+    fun setClockFont(context: Context, fontId: Int, widgetId: Int = -1) {
+        val editor = prefs(context).edit().putInt("clock_font_id", fontId)
+        if (widgetId > 0) {
+            editor.putInt("clock_font_id_$widgetId", fontId)
+        }
+        editor.apply()
     }
 
     // --- Dynamic Weather Pill & Square Forecast Widgets ---

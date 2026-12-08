@@ -219,13 +219,16 @@
             </intent-filter>
         </activity>
 
-        <!-- 10. Google Sans Clock -->
+        <!-- 10. Digital Clock -->
         <receiver
             android:name=".widgets.clock.ClockWidgetProvider"
             android:exported="true"
             android:label="@string/clock_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -501,7 +504,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Material You Analog & Digital Clock Widgets -->
+        <!-- Material You Analog Clock Widget -->
         <receiver
             android:name=".widgets.mclock.AnalogMClockProvider"
             android:exported="true"
@@ -515,21 +518,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/mclk_analog_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.mclock.DigitalMClockProvider"
-            android:exported="true"
-            android:label="Digital Clock (Material You)">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.LOCALE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/mclk_digital_info" />
         </receiver>
 
         <activity

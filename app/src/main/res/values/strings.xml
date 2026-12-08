@@ -98,12 +98,15 @@
     <string name="weather_interval_180">Every 3 hours</string>
     <string name="weather_refresh_now">Refresh now</string>
 
-    <!-- Google Sans Clock Widget -->
-    <string name="clock_widget_label">Google Sans Clock</string>
-    <string name="clock_widget_description">Clean Google Sans Flex clock and date widget</string>
-    <string name="clock_config_title">Google Sans Clock</string>
+    <!-- Digital Clock Widget -->
+    <string name="clock_widget_label">Digital Clock</string>
+    <string name="clock_widget_description">Adaptive digital clock &amp; date widget with JetBrains Mono &amp; designer fonts</string>
+    <string name="clock_config_title">Digital Clock</string>
+    <string name="clock_config_font">Font style</string>
+    <string name="clock_font_summary">%1$s  •  %2$s</string>
     <string name="clock_config_show_date">Show date</string>
     <string name="clock_config_dark_text">Use dark text (for bright wallpapers)</string>
+    <string name="mclk_config_title">Analog Clock (Material You)</string>
 
     <!-- System Info Telemetry Widgets -->
     <string name="vitals_widget_label">System Info</string>
