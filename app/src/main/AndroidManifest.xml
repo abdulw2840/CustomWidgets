@@ -501,6 +501,46 @@
             </intent-filter>
         </activity>
 
+        <!-- Material You Analog & Digital Clock Widgets -->
+        <receiver
+            android:name=".widgets.mclock.AnalogMClockProvider"
+            android:exported="true"
+            android:label="Analog Clock (Material You)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mclk_analog_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.mclock.DigitalMClockProvider"
+            android:exported="true"
+            android:label="Digital Clock (Material You)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mclk_digital_info" />
+        </receiver>
+
+        <activity
+            android:name=".widgets.mclock.MClockConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".widgets.PermissionPromptActivity"
             android:exported="false"

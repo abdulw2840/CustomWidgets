@@ -1,0 +1,1 @@
+<resources><color name="mclk_bg">@android:color/system_accent1_100</color><color name="mclk_on">@android:color/system_accent1_900</color><color name="mclk_primary">@android:color/system_accent1_600</color><color name="mclk_tertiary">@android:color/system_accent3_600</color></resources>
