@@ -145,8 +145,10 @@ class DesignerClockConfigActivity : AppCompatActivity() {
 
             val isCircle = rgShape.checkedRadioButtonId == R.id.rb_dc_circle
             previewCard.radius = resources.displayMetrics.density * if (isCircle) 56f else 22f
-            previewCard.cardBackgroundColor = previewCard.cardBackgroundColor.withAlpha(
-                (25 + (sliderOpacity.value / 100f) * 230f).roundToInt().coerceIn(25, 255),
+            previewCard.setCardBackgroundColor(
+                previewCard.cardBackgroundColor.withAlpha(
+                    (25 + (sliderOpacity.value / 100f) * 230f).roundToInt().coerceIn(25, 255),
+                ),
             )
 
             val modeId = rgMode.checkedRadioButtonId
