@@ -195,49 +195,6 @@
     <string name="text_contrast_dark">Dark</string>
     <string name="surface_apply_all_widgets">Apply surface &amp; opacity to all widgets</string>
 
-    <!-- Designer Clock (Digital, Analog & World Clock) Widgets -->
-    <string name="dc_widget_label">Designer Clock</string>
-    <string name="dc_widget_description">Digital, Analog &amp; World Clock with custom fonts, toggleable elements, and adjustable opacity</string>
-    <string name="dc_monochrome_widget_label">Designer Clock (Monochrome)</string>
-    <string name="dc_monochrome_widget_description">Monochrome Digital, Analog &amp; World Clock with designer typography</string>
-    <string name="dc_material_you_widget_label">Designer Clock (Material You)</string>
-    <string name="dc_material_you_widget_description">Material You Expressive Digital, Analog &amp; World Clock</string>
-    <string name="dc_config_title">Designer Clock Settings</string>
-    <string name="dc_config_mode">Clock style</string>
-    <string name="dc_mode_digital">Digital</string>
-    <string name="dc_mode_analog">Analog</string>
-    <string name="dc_mode_world">World Clock</string>
-    <string name="dc_config_shape">Shape</string>
-    <string name="dc_shape_square">Square</string>
-    <string name="dc_shape_circle">Circle</string>
-    <string name="dc_config_variation">Layout variation</string>
-    <string name="dc_var_auto">Adaptive</string>
-    <string name="dc_var_stacked">Stacked</string>
-    <string name="dc_var_split">Split / Strip</string>
-    <string name="dc_config_font">Typography &amp; Designer Font</string>
-    <string name="dc_pick_font_hint">Choose font style</string>
-    <string name="dc_font_summary">%1$s  •  %2$s</string>
-    <string name="dc_config_time_format">Time format</string>
-    <string name="dc_fmt_12h">12-Hour</string>
-    <string name="dc_fmt_24h">24-Hour</string>
-    <string name="dc_config_elements">Visible clock elements</string>
-    <string name="dc_toggle_ampm">Show AM / PM</string>
-    <string name="dc_toggle_day">Show Day (Weekday)</string>
-    <string name="dc_toggle_month">Show Month &amp; Date</string>
-    <string name="dc_toggle_seconds">Show Seconds (Live hand in Analog)</string>
-    <string name="dc_toggle_city">Show City / Timezone Label</string>
-    <string name="dc_padding_label">Inner spacing / padding</string>
-    <string name="dc_padding_value_dp">%1$ddp</string>
-    <string name="dc_pure_m3_badge">Pure Material You 3 Expressive • Solid Dynamic Monet Tones</string>
-    <string name="dc_config_world_cities">World Clock cities</string>
-    <string name="dc_world_cities_pick">Choose Square cities (up to 4)</string>
-    <string name="dc_world_cities_summary">Square cities: %1$s</string>
-    <string name="dc_world_cities_dialog_title">Select up to 4 World Cities</string>
-    <string name="dc_circle_city_pick">Choose Circle city</string>
-    <string name="dc_circle_city_summary">Circle city: %1$s</string>
-    <string name="dc_world_max_4">Maximum 4 cities for Square view</string>
-    <string name="dc_world_min_1">Kept Local Time (at least 1 city required)</string>
-
     <!-- Common -->
     <string name="save_and_apply">Save</string>
 </resources>

@@ -7,7 +7,6 @@ import com.customwidgets.app.R
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.widgets.boost.BaseBoostWidgetProvider
 import com.customwidgets.app.widgets.clock.ClockWidgetProvider
-import com.customwidgets.app.widgets.designerclock.BaseDesignerClockWidgetProvider
 import com.customwidgets.app.widgets.focus.BaseFocusTimerWidgetProvider
 import com.customwidgets.app.widgets.ringer.BaseRingerModeWidgetProvider
 import com.customwidgets.app.widgets.toggles.BaseQuickTogglesWidgetProvider
@@ -187,6 +186,5 @@ object WidgetAppearanceHelper {
         BaseQuickTogglesWidgetProvider.updateAllActive(app)
         BaseFocusTimerWidgetProvider.updateAllActive(app)
         ClockWidgetProvider.updateAll(app)
-        BaseDesignerClockWidgetProvider.updateAllActive(app)
     }
 }
