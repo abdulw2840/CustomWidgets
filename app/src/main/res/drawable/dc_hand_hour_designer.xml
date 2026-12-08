@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- Architectural tapered hour hand -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M60,29 L62.6,34 L62.2,63.5 L57.8,63.5 L57.4,34 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M60,55.8a4.2,4.2 0,1 0,0 8.4a4.2,4.2 0,1 0,0 -8.4z" />
+</vector>

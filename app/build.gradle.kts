@@ -23,8 +23,8 @@ android {
         applicationId = "com.customwidgets.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.8.0"
+        versionCode = 12
+        versionName = "1.9.0"
         vectorDrawables.useSupportLibrary = true
     }
 

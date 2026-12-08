@@ -184,6 +184,8 @@ object WidgetCanvasUtils {
         context: Context,
         themeStyle: WidgetThemeStyle,
         widgetId: Int = -1,
+        allowLiquidGlass: Boolean = true,
+        explicitOpacityPct: Int? = null,
     ): SurfaceColors {
         val isDark = WidgetMaterialYouPalette.isNightMode(context)
         val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
@@ -191,9 +193,26 @@ object WidgetCanvasUtils {
         } else {
             null
         }
-        val effectiveMode = WidgetPrefs.getEffectiveSurfaceMode(context, widgetId, themeStyle)
-        val opacityPct = WidgetPrefs.getSurfaceOpacityPct(context, widgetId, effectiveMode)
-        val isLiquidGlass = effectiveMode == WidgetPrefs.SURFACE_MODE_LIQUID_GLASS
+        val opacityPct = explicitOpacityPct?.coerceIn(0, 100) ?: run {
+            val rawEffectiveMode = WidgetPrefs.getEffectiveSurfaceMode(context, widgetId, themeStyle)
+            val mode = if (!allowLiquidGlass && rawEffectiveMode == WidgetPrefs.SURFACE_MODE_LIQUID_GLASS) {
+                WidgetPrefs.SURFACE_MODE_TRANSLUCENT
+            } else {
+                rawEffectiveMode
+            }
+            WidgetPrefs.getSurfaceOpacityPct(context, widgetId, mode)
+        }
+        val effectiveMode = if (explicitOpacityPct != null) {
+            if (opacityPct >= 100) WidgetPrefs.SURFACE_MODE_SOLID else WidgetPrefs.SURFACE_MODE_TRANSLUCENT
+        } else {
+            val rawEffectiveMode = WidgetPrefs.getEffectiveSurfaceMode(context, widgetId, themeStyle)
+            if (!allowLiquidGlass && rawEffectiveMode == WidgetPrefs.SURFACE_MODE_LIQUID_GLASS) {
+                WidgetPrefs.SURFACE_MODE_TRANSLUCENT
+            } else {
+                rawEffectiveMode
+            }
+        }
+        val isLiquidGlass = allowLiquidGlass && effectiveMode == WidgetPrefs.SURFACE_MODE_LIQUID_GLASS
         val isTranslucent =
             isLiquidGlass || effectiveMode == WidgetPrefs.SURFACE_MODE_TRANSLUCENT || opacityPct < 100
         val alphaRatio = if (!isTranslucent) 1f else (opacityPct / 100f).coerceIn(0f, 1f)

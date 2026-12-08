@@ -501,6 +501,61 @@
             </intent-filter>
         </activity>
 
+        <!-- Designer Clock (Digital, Analog & World Clock: Color, Monochrome, Material You) -->
+        <receiver
+            android:name=".widgets.designerclock.DesignerClockWidgetProvider"
+            android:exported="true"
+            android:label="@string/dc_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/designer_clock_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.designerclock.DesignerClockMonochromeWidgetProvider"
+            android:exported="true"
+            android:label="@string/dc_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/designer_clock_monochrome_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.designerclock.DesignerClockMaterialYouWidgetProvider"
+            android:exported="true"
+            android:label="@string/dc_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/designer_clock_material_you_appwidget_info" />
+        </receiver>
+
+        <activity
+            android:name=".widgets.designerclock.DesignerClockConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CustomWidgets.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".widgets.PermissionPromptActivity"
             android:exported="false"

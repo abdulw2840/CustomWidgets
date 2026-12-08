@@ -17,6 +17,7 @@ import com.customwidgets.app.sync.WidgetSyncJobService
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.customwidgets.app.widgets.boost.BaseBoostWidgetProvider
 import com.customwidgets.app.widgets.clock.ClockWidgetProvider
+import com.customwidgets.app.widgets.designerclock.BaseDesignerClockWidgetProvider
 import com.customwidgets.app.widgets.focus.BaseFocusTimerWidgetProvider
 import com.customwidgets.app.widgets.ringer.BaseRingerModeWidgetProvider
 import com.customwidgets.app.widgets.toggles.BaseQuickTogglesWidgetProvider
@@ -40,6 +41,7 @@ class CustomWidgetsApp : Application() {
             BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
             BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)
             ClockWidgetProvider.updateAll(applicationContext)
+            BaseDesignerClockWidgetProvider.updateAllActive(applicationContext)
         }
     }
 
@@ -57,6 +59,14 @@ class CustomWidgetsApp : Application() {
                 Intent.ACTION_USER_PRESENT -> {
                     WidgetRenderExecutor.launchRender {
                         BaseVitalsWidgetProvider.updateAllActive(applicationContext)
+                    }
+                }
+
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_DATE_CHANGED -> {
+                    WidgetRenderExecutor.launchRender {
+                        BaseDesignerClockWidgetProvider.updateAllActive(applicationContext)
                     }
                 }
 
@@ -86,6 +96,9 @@ class CustomWidgetsApp : Application() {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,

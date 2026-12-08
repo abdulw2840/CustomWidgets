@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- Rounded Material 3 Expressive minute capsule -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M60,17A2.4,2.4 0,0 1,62.4 19.4V62.6A2.4,2.4 0,0 1,57.6 62.6V19.4A2.4,2.4 0,0 1,60 17Z" />
+</vector>

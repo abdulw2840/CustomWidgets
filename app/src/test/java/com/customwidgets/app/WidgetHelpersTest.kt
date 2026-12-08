@@ -2,6 +2,7 @@ package com.customwidgets.app
 
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.widgets.boost.BoostController
+import com.customwidgets.app.widgets.designerclock.DesignerClockCatalog
 import com.customwidgets.app.widgets.focus.FocusTimerController
 import com.customwidgets.app.widgets.vitals.VitalsController
 import com.customwidgets.app.widgets.weather.WeatherFormatter
@@ -51,5 +52,17 @@ class WidgetHelpersTest {
         assertEquals(sample, decoded)
         assertEquals("Today", WeatherFormatter.formatDayLabel("2026-12-07", 0))
         assertTrue(WeatherFormatter.formatDayLabel("2026-12-08", 1).isNotBlank())
+    }
+
+    @Test
+    fun designerClockCatalogResolvesFontsAndWorldCitiesCleanly() {
+        assertEquals(10, DesignerClockCatalog.DesignerClockFont.entries.size)
+        assertEquals(
+            DesignerClockCatalog.DesignerClockFont.GOOGLE_SANS,
+            DesignerClockCatalog.DesignerClockFont.fromId(99),
+        )
+        assertEquals("New York", DesignerClockCatalog.resolveCityLabel("America/New_York"))
+        assertEquals("Tokyo", DesignerClockCatalog.resolveCityLabel("Asia/Tokyo"))
+        assertTrue(DesignerClockCatalog.formatRelativeDiff("UTC").isNotBlank())
     }
 }
