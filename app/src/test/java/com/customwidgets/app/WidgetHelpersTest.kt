@@ -57,16 +57,16 @@ class WidgetHelpersTest {
 
     @Test
     fun ticTacToeDetectsWinAndAiBlocksImmediateThreat() {
-        val board = CharArray(9) { TicTacToeEngine.EMPTY }
-        board[0] = TicTacToeEngine.PLAYER_X
-        board[1] = TicTacToeEngine.PLAYER_X
-        val move = TicTacToeEngine.chooseAiMove(board, TicTacToeEngine.PLAYER_O, unbeatable = true)
+        val board = CharArray(9) { '.' }
+        board[0] = 'X'
+        board[1] = 'X'
+        val move = TicTacToeEngine.chooseAiMove(board, aiMark = 'O', unbeatable = true)
         assertEquals(2, move)
 
-        board[2] = TicTacToeEngine.PLAYER_X
-        val result = TicTacToeEngine.evaluate(board)
-        assertEquals(TicTacToeEngine.PLAYER_X, result.winner)
-        assertEquals(listOf(0, 1, 2), result.winLine)
+        board[2] = 'X'
+        val result = TicTacToeEngine.findWinner(board)
+        assertEquals('X', result?.winner)
+        assertEquals(listOf(0, 1, 2), result?.line?.toList())
     }
 
     @Test
