@@ -2,7 +2,9 @@ package com.customwidgets.app
 
 import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.widgets.boost.BoostController
+import com.customwidgets.app.widgets.calculator.CalculatorEngine
 import com.customwidgets.app.widgets.focus.FocusTimerController
+import com.customwidgets.app.widgets.tictactoe.TicTacToeEngine
 import com.customwidgets.app.widgets.vitals.VitalsController
 import com.customwidgets.app.widgets.weather.WeatherFormatter
 import org.junit.Assert.assertEquals
@@ -51,5 +53,44 @@ class WidgetHelpersTest {
         assertEquals(sample, decoded)
         assertEquals("Today", WeatherFormatter.formatDayLabel("2026-12-07", 0))
         assertTrue(WeatherFormatter.formatDayLabel("2026-12-08", 1).isNotBlank())
+    }
+
+    @Test
+    fun ticTacToeDetectsWinAndAiBlocksImmediateThreat() {
+        val board = CharArray(9) { TicTacToeEngine.EMPTY }
+        board[0] = TicTacToeEngine.PLAYER_X
+        board[1] = TicTacToeEngine.PLAYER_X
+        val move = TicTacToeEngine.chooseAiMove(board, TicTacToeEngine.PLAYER_O, unbeatable = true)
+        assertEquals(2, move)
+
+        board[2] = TicTacToeEngine.PLAYER_X
+        val result = TicTacToeEngine.evaluate(board)
+        assertEquals(TicTacToeEngine.PLAYER_X, result.winner)
+        assertEquals(listOf(0, 1, 2), result.winLine)
+    }
+
+    @Test
+    fun calculatorRespectsPrecedencePercentBackspaceAndDivideByZero() {
+        var s = CalculatorEngine.State()
+        for (k in listOf("2", "+", "3", "*", "4", "=")) {
+            s = CalculatorEngine.pressKey(s, k)
+        }
+        assertEquals("14", s.display)
+
+        s = CalculatorEngine.pressKey(s, "AC")
+        for (k in listOf("5", "0", "PCT")) {
+            s = CalculatorEngine.pressKey(s, k)
+        }
+        assertEquals("0.5", s.display)
+
+        s = CalculatorEngine.pressKey(s, "BKSP")
+        assertEquals("0.", s.display)
+
+        s = CalculatorEngine.pressKey(CalculatorEngine.State(), "8")
+        s = CalculatorEngine.pressKey(s, "/")
+        s = CalculatorEngine.pressKey(s, "0")
+        s = CalculatorEngine.pressKey(s, "=")
+        assertTrue(s.isError)
+        assertEquals("Error", s.display)
     }
 }

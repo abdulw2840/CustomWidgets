@@ -16,9 +16,11 @@ import com.customwidgets.app.prefs.WidgetPrefs
 import com.customwidgets.app.sync.WidgetSyncJobService
 import com.customwidgets.app.widgets.WidgetRenderExecutor
 import com.customwidgets.app.widgets.boost.BaseBoostWidgetProvider
+import com.customwidgets.app.widgets.calculator.CalculatorWidgetProvider
 import com.customwidgets.app.widgets.clock.ClockWidgetProvider
 import com.customwidgets.app.widgets.focus.BaseFocusTimerWidgetProvider
 import com.customwidgets.app.widgets.ringer.BaseRingerModeWidgetProvider
+import com.customwidgets.app.widgets.tictactoe.TicTacToeWidgetProvider
 import com.customwidgets.app.widgets.toggles.BaseQuickTogglesWidgetProvider
 import com.customwidgets.app.widgets.vitals.BaseVitalsWidgetProvider
 import com.customwidgets.app.widgets.weather.WeatherWidgetUpdater
@@ -40,6 +42,8 @@ class CustomWidgetsApp : Application() {
             BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
             BaseFocusTimerWidgetProvider.updateAllActive(applicationContext)
             ClockWidgetProvider.updateAll(applicationContext)
+            TicTacToeWidgetProvider.updateAllActive(applicationContext)
+            CalculatorWidgetProvider.updateAllActive(applicationContext)
         }
     }
 
